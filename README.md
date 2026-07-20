@@ -3,6 +3,10 @@
 A Chromium (Manifest V3) extension that puts a subtle, YouTube-native action toolbar on every
 thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any video in one click.
 
+<p align="center">
+  <img src="assets/hero.jpg" alt="The action toolbar revealed on a YouTube thumbnail" width="760">
+</p>
+
 ## Install (unpacked)
 
 1. Download the latest [release](../../releases/latest) zip and unzip it (or clone this repo)
@@ -16,12 +20,31 @@ thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any vide
 A small dark, frosted pill (styled to match YouTube's own overlay chips) reveals four actions
 on hover, each with hover state and a green ✓ / red ✗ result flash:
 
+<p align="center">
+  <img src="assets/actions.png" alt="The four toolbar actions: save image, copy image, copy image link, open full size" width="760">
+</p>
+
 | Action | Behaviour |
 |--------|-----------|
 | **Save image…** | Opens the native Save As dialog so you choose the location (toggle off for silent save to `Downloads / YouTube Thumbnails`). |
 | **Copy image** | Copies the actual image bitmap to the clipboard (fetched and re-encoded to PNG) — paste straight into any editor/chat. |
 | **Copy image link** | Copies the direct `i.ytimg.com` URL of the best-res thumbnail. |
 | **Open full size** | Opens the full-resolution image in a new tab. |
+
+Every action gives instant, in-place feedback:
+
+<p align="center">
+  <img src="assets/states.jpg" alt="Toolbar result states: ready, saving, saved, copied, failed" width="760">
+</p>
+
+## Works on every thumbnail
+
+Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — anywhere YouTube
+shows a video.
+
+<p align="center">
+  <img src="assets/grid.jpg" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
+</p>
 
 ## How it works
 
@@ -36,6 +59,10 @@ on hover, each with hover state and a green ✓ / red ✗ result flash:
   recycles thumbnail nodes while scrolling.
 
 ## Settings (toolbar popup)
+
+<p align="center">
+  <img src="assets/popup.png" alt="Extension settings popup" width="330">
+</p>
 
 - **Show save buttons** — master on/off
 - **Button appears** — On hover (default) or Always visible
@@ -54,6 +81,7 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 | `background.js` | Service worker — downloads and opens tabs |
 | `popup.html/.css/.js` | Settings UI |
 | `icons/` | Toolbar/extension icons |
+| `assets/` | README screenshots |
 
 ## Notes
 

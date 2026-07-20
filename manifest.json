@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Thumbnail Saver",
+  "version": "1.0.0",
+  "description": "Adds a subtle button to every YouTube thumbnail so you can save the full-resolution image in one click.",
+  "permissions": ["downloads", "storage", "clipboardWrite"],
+  "host_permissions": ["https://i.ytimg.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouTube Thumbnail Saver",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

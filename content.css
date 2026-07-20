@@ -1,0 +1,113 @@
+.ytts-host {
+  position: relative;
+}
+
+.ytts-bar {
+  /* Hidden until the content script reports itself enabled. */
+  display: none;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 999;
+
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+
+  opacity: 0;
+  transform: translateY(-4px) scale(0.96);
+  transform-origin: top left;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+html.ytts-enabled .ytts-bar {
+  display: inline-flex;
+}
+
+/* Reveal on thumbnail hover, keyboard focus, or "always" mode. */
+html.ytts-enabled .ytts-host:hover .ytts-bar,
+html.ytts-enabled .ytts-bar:focus-within,
+html.ytts-always .ytts-bar {
+  opacity: 1;
+  transform: none;
+}
+
+.ytts-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+
+  color: #fff;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.ytts-act:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ytts-act:active {
+  transform: scale(0.88);
+}
+
+.ytts-act:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.ytts-ic {
+  display: inline-flex;
+  pointer-events: none;
+}
+.ytts-ic svg {
+  display: block;
+}
+
+.ytts-act[data-loading="1"] {
+  cursor: progress;
+}
+.ytts-act[data-loading="1"] .ytts-ic {
+  animation: ytts-pulse 0.9s ease-in-out infinite;
+}
+
+.ytts-act[data-flash="saved"] {
+  color: #3ecf5a;
+  background: rgba(62, 207, 90, 0.16);
+}
+.ytts-act[data-flash="error"] {
+  color: #ff5a5a;
+  background: rgba(255, 90, 90, 0.16);
+}
+
+@keyframes ytts-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytts-bar {
+    transition: opacity 0.16s ease;
+  }
+  .ytts-act[data-loading="1"] .ytts-ic {
+    animation: none;
+  }
+}

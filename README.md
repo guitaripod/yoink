@@ -34,7 +34,7 @@ on hover, each with hover state and a green ✓ / red ✗ result flash:
 Every action gives instant, in-place feedback:
 
 <p align="center">
-  <img src="assets/states.jpg" alt="Toolbar result states: ready, saving, saved, copied, failed" width="760">
+  <img src="assets/states.jpg" alt="Toolbar result states: ready, saving, saved/copied, failed" width="820">
 </p>
 
 ## Works on every thumbnail

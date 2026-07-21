@@ -28,15 +28,25 @@ html.yoink-enabled .yoink-bar {
   display: inline-flex;
 }
 
-/* Reveal is intentionally instant, not an animated transition: YouTube's
-   inline-preview player is a top-level overlay that covers the thumbnail and
-   steals :hover a moment after hover, so an animated reveal gets cut off and
-   re-runs on cached re-hovers — read as a double-fade flicker. Matching
-   YouTube's own hover controls, the bar just snaps in. */
-html.yoink-enabled .yoink-host:hover .yoink-bar,
+/* Reveal is a delayed snap (a short hover-intent delay), not a fade. The delay
+   means a hover that YouTube's inline preview takes over almost immediately — a
+   warm, cached re-hover fires the preview near-instantly — never flashes this
+   bar before the preview's own bar replaces it, which read as the toolbar
+   appearing twice. Keyboard focus and "always" mode reveal with no delay. */
+html.yoink-enabled .yoink-host:hover .yoink-bar {
+  opacity: 1;
+  transition: opacity 0s 180ms;
+}
 html.yoink-enabled .yoink-bar:focus-within,
 html.yoink-always .yoink-bar {
   opacity: 1;
+}
+
+/* The preview overlay's own bar reveals with no delay, so the hand-off from the
+   thumbnail's bar to the preview's bar stays seamless. */
+#video-preview .yoink-bar,
+ytd-video-preview .yoink-bar {
+  transition: opacity 0s;
 }
 
 .yoink-act {

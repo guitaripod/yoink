@@ -39,6 +39,13 @@ html.yoink-always .yoink-bar {
   transform: none;
 }
 
+/* The inline-preview player mounts over the hovered thumbnail a moment after
+   hover and covers the original bar; its bar snaps in already-revealed so it
+   reads as the same bar staying put instead of fading in a second time. */
+html.yoink-enabled .yoink-bar--preview {
+  transition: none;
+}
+
 .yoink-act {
   display: inline-flex;
   align-items: center;

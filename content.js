@@ -94,9 +94,9 @@
 
   /**
    * True when the anchor lives inside YouTube's inline hover-preview player,
-   * which is reparented into the hovered thumbnail a moment after hover. A bar
-   * attached there duplicates the real one and fades in a second time on top
-   * of it once the preview starts playing.
+   * which mounts over the hovered thumbnail a moment after hover and covers the
+   * original bar. Its bar must appear already-revealed rather than fading in a
+   * second time on top of the first.
    */
   function inInlinePreview(anchor) {
     return !!anchor.closest(PREVIEW_SELECTOR);
@@ -576,7 +576,6 @@
   function attachBar(anchor) {
     if (anchor[BAR_FLAG]) return;
     if (!isThumbnailLink(anchor)) return;
-    if (inInlinePreview(anchor)) return;
     anchor[BAR_FLAG] = true;
 
     const host = hostFor(anchor);
@@ -584,7 +583,7 @@
     host.classList.add(HOST_CLASS);
 
     const bar = document.createElement("div");
-    bar.className = "yoink-bar";
+    bar.className = inInlinePreview(anchor) ? "yoink-bar yoink-bar--preview" : "yoink-bar";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", "Thumbnail actions");
     for (const action of ACTIONS) bar.appendChild(makeButton(action, anchor));

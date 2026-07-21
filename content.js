@@ -85,6 +85,20 @@
     return anchor.closest("ytd-thumbnail, yt-thumbnail-view-model") || anchor;
   }
 
+  /**
+   * True when a toolbar already covers this thumbnail's region — either inside
+   * this host, or in an enclosing thumbnail. On re-hover YouTube mounts a cached
+   * inline-player thumbnail *inside* the grid thumbnail; without this it would
+   * get its own bar and both would reveal on hover, showing the toolbar twice.
+   */
+  function barNearby(host) {
+    if (host.querySelector(".yoink-bar")) return true;
+    const outer =
+      host.parentElement &&
+      host.parentElement.closest("ytd-thumbnail, yt-thumbnail-view-model");
+    return !!(outer && outer.querySelector(".yoink-bar"));
+  }
+
   function titleFor(anchor) {
     const scope =
       anchor.closest(
@@ -562,7 +576,7 @@
     anchor[BAR_FLAG] = true;
 
     const host = hostFor(anchor);
-    if (host.querySelector(":scope > .yoink-bar")) return;
+    if (barNearby(host)) return;
     host.classList.add(HOST_CLASS);
 
     const bar = document.createElement("div");

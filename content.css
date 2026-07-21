@@ -40,9 +40,14 @@ html.yoink-always .yoink-bar {
 }
 
 /* The inline-preview player mounts over the hovered thumbnail a moment after
-   hover and covers the original bar; its bar snaps in already-revealed so it
-   reads as the same bar staying put instead of fading in a second time. */
-html.yoink-enabled .yoink-bar--preview {
+   hover and covers the original bar. Any bar that ends up inside it must snap in
+   already-revealed — a transition here reads as a second fade once the preview
+   starts. Matched live by ancestry so it holds however the bar got there,
+   including cached re-hovers where the preview subtree is re-stamped. */
+ytd-video-preview .yoink-bar,
+#video-preview .yoink-bar,
+ytd-inline-preview-player .yoink-bar,
+#inline-preview-player .yoink-bar {
   transition: none;
 }
 

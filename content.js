@@ -11,13 +11,6 @@
   ].join(",");
   const VIDEO_HREF_RE = /(?:watch\?v=|\/shorts\/|\/embed\/)([\w-]{11})/;
 
-  const PREVIEW_SELECTOR = [
-    "ytd-video-preview",
-    "#video-preview",
-    "ytd-inline-preview-player",
-    "#inline-preview-player",
-  ].join(",");
-
   const settings = {
     enabled: true,
     visibility: "hover",
@@ -90,16 +83,6 @@
   /** The thumbnail box that contains both the static image and the hover preview. */
   function hostFor(anchor) {
     return anchor.closest("ytd-thumbnail, yt-thumbnail-view-model") || anchor;
-  }
-
-  /**
-   * True when the anchor lives inside YouTube's inline hover-preview player,
-   * which mounts over the hovered thumbnail a moment after hover and covers the
-   * original bar. Its bar must appear already-revealed rather than fading in a
-   * second time on top of the first.
-   */
-  function inInlinePreview(anchor) {
-    return !!anchor.closest(PREVIEW_SELECTOR);
   }
 
   function titleFor(anchor) {
@@ -583,7 +566,7 @@
     host.classList.add(HOST_CLASS);
 
     const bar = document.createElement("div");
-    bar.className = inInlinePreview(anchor) ? "yoink-bar yoink-bar--preview" : "yoink-bar";
+    bar.className = "yoink-bar";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", "Thumbnail actions");
     for (const action of ACTIONS) bar.appendChild(makeButton(action, anchor));

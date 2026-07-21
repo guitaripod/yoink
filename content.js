@@ -11,6 +11,13 @@
   ].join(",");
   const VIDEO_HREF_RE = /(?:watch\?v=|\/shorts\/|\/embed\/)([\w-]{11})/;
 
+  const PREVIEW_SELECTOR = [
+    "ytd-video-preview",
+    "#video-preview",
+    "ytd-inline-preview-player",
+    "#inline-preview-player",
+  ].join(",");
+
   const settings = {
     enabled: true,
     visibility: "hover",
@@ -83,6 +90,16 @@
   /** The thumbnail box that contains both the static image and the hover preview. */
   function hostFor(anchor) {
     return anchor.closest("ytd-thumbnail, yt-thumbnail-view-model") || anchor;
+  }
+
+  /**
+   * True when the anchor lives inside YouTube's inline hover-preview player,
+   * which is reparented into the hovered thumbnail a moment after hover. A bar
+   * attached there duplicates the real one and fades in a second time on top
+   * of it once the preview starts playing.
+   */
+  function inInlinePreview(anchor) {
+    return !!anchor.closest(PREVIEW_SELECTOR);
   }
 
   function titleFor(anchor) {
@@ -559,6 +576,7 @@
   function attachBar(anchor) {
     if (anchor[BAR_FLAG]) return;
     if (!isThumbnailLink(anchor)) return;
+    if (inInlinePreview(anchor)) return;
     anchor[BAR_FLAG] = true;
 
     const host = hostFor(anchor);

@@ -15,7 +15,7 @@ quality through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp), with a live 
 2. Open `chrome://extensions`
 3. Toggle **Developer mode** (top-right)
 4. Click **Load unpacked** and select the `yoink/` folder
-5. Open [youtube.com](https://www.youtube.com) — hover any thumbnail; a frosted toolbar fades in at the top-left
+5. Open [youtube.com](https://www.youtube.com) — hover any thumbnail; a frosted toolbar appears at the top-left
 
 ## The toolbar
 
@@ -139,7 +139,7 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 |------|---------|
 | `manifest.json` | MV3 manifest — `downloads` + `storage` + `clipboardWrite` + `nativeMessaging`, pinned `key`, `www.youtube.com` match |
 | `content.js` | Finds thumbnails, injects the toolbar, runs each action, toasts + download progress |
-| `content.css` | Toolbar + toast/progress styling and hover/loading/result animations |
+| `content.css` | Toolbar + toast/progress styling and loading/result animations |
 | `background.js` | Service worker — downloads, opens tabs, relays the streaming yt-dlp download |
 | `popup.html/.css/.js` | Settings UI + live yt-dlp helper status |
 | `setup.html/.css/.js` | Onboarding page for the yt-dlp helper (live status, per-OS commands, re-check) |

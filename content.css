@@ -22,33 +22,21 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 
   opacity: 0;
-  transform: translateY(-4px) scale(0.96);
-  transform-origin: top left;
-  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 html.yoink-enabled .yoink-bar {
   display: inline-flex;
 }
 
-/* Reveal on thumbnail hover, keyboard focus, or "always" mode. */
+/* Reveal is intentionally instant, not an animated transition: YouTube's
+   inline-preview player is a top-level overlay that covers the thumbnail and
+   steals :hover a moment after hover, so an animated reveal gets cut off and
+   re-runs on cached re-hovers — read as a double-fade flicker. Matching
+   YouTube's own hover controls, the bar just snaps in. */
 html.yoink-enabled .yoink-host:hover .yoink-bar,
 html.yoink-enabled .yoink-bar:focus-within,
 html.yoink-always .yoink-bar {
   opacity: 1;
-  transform: none;
-}
-
-/* The inline-preview player mounts over the hovered thumbnail a moment after
-   hover and covers the original bar. Any bar that ends up inside it must snap in
-   already-revealed — a transition here reads as a second fade once the preview
-   starts. Matched live by ancestry so it holds however the bar got there,
-   including cached re-hovers where the preview subtree is re-stamped. */
-ytd-video-preview .yoink-bar,
-#video-preview .yoink-bar,
-ytd-inline-preview-player .yoink-bar,
-#inline-preview-player .yoink-bar {
-  transition: none;
 }
 
 .yoink-act {
@@ -124,9 +112,6 @@ html.yoink-ytdlp-on .yoink-act--opt {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .yoink-bar {
-    transition: opacity 0.16s ease;
-  }
   .yoink-act[data-loading="1"] .yoink-ic {
     animation: none;
   }

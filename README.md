@@ -1,10 +1,12 @@
-# YouTube Thumbnail Saver
+# Yoink
 
 A Chromium (Manifest V3) extension that puts a subtle, YouTube-native action toolbar on every
-thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any video in one click.
+thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any video in one click —
+plus an optional fifth **Download video** button that grabs the whole video at the highest
+quality through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp), with a live progress bar.
 
 <p align="center">
-  <img src="assets/hero.jpg" alt="The action toolbar revealed on a YouTube thumbnail" width="760">
+  <img src="assets/toolbar.png" alt="The frosted action toolbar on a YouTube thumbnail — five one-click actions" width="640">
 </p>
 
 ## Install (unpacked)
@@ -12,17 +14,13 @@ thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any vide
 1. Download the latest [release](../../releases/latest) zip and unzip it (or clone this repo)
 2. Open `chrome://extensions`
 3. Toggle **Developer mode** (top-right)
-4. Click **Load unpacked** and select the `youtube-thumbnail-saver/` folder
+4. Click **Load unpacked** and select the `yoink/` folder
 5. Open [youtube.com](https://www.youtube.com) — hover any thumbnail; a frosted toolbar fades in at the top-left
 
 ## The toolbar
 
-A small dark, frosted pill (styled to match YouTube's own overlay chips) reveals four actions
-on hover, each with hover state and a green ✓ / red ✗ result flash:
-
-<p align="center">
-  <img src="assets/actions.png" alt="The four toolbar actions: save image, copy image, copy image link, open full size" width="760">
-</p>
+A small dark, frosted pill (styled to match YouTube's own overlay chips) reveals its actions
+on hover — the five icons above, each with a hover state and a green ✓ / red ✗ result flash:
 
 | Action | Behaviour |
 |--------|-----------|
@@ -30,11 +28,60 @@ on hover, each with hover state and a green ✓ / red ✗ result flash:
 | **Copy image** | Copies the actual image bitmap to the clipboard (fetched and re-encoded to PNG) — paste straight into any editor/chat. |
 | **Copy image link** | Copies the direct `i.ytimg.com` URL of the best-res thumbnail. |
 | **Open full size** | Opens the full-resolution image in a new tab. |
+| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
 
 Every action gives instant, in-place feedback:
 
 <p align="center">
-  <img src="assets/states.jpg" alt="Toolbar result states: ready, saving, saved/copied, failed" width="820">
+  <img src="assets/states.png" alt="Toolbar button states: ready, working, saved, failed" width="600">
+</p>
+
+## Download video via yt-dlp (optional)
+
+The four core actions need nothing extra. The fifth **Download video** button hands the video to a
+locally installed [yt-dlp](https://github.com/yt-dlp/yt-dlp), which downloads the best video +
+best audio for the quality you pick — **1080p** by default, up to **4K**, or **audio-only** — and
+merges them to an mp4. A browser can't run a local program directly, so a tiny
+[native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+helper bridges the two, streaming live progress back to the toolbar.
+
+While it runs you get a **progress toast** — the video title, percent, size, speed and ETA, a
+progress bar, and a **cancel** button. When it finishes, the toast shows the resolution you
+actually got (e.g. _Saved 1080p_) and a **Show in folder** action opens your file manager at the
+file. With **Ask where to save** on, a native folder chooser (kdialog / zenity / Finder / Explorer)
+lets you pick the destination; off, it saves to your Downloads folder.
+
+<p align="center">
+  <img src="assets/progress.png" alt="Live download progress toast — title, percent, size, speed, ETA, progress bar and cancel" width="720">
+</p>
+
+**Setup is a one-time affair** — and the extension guides you through it:
+
+1. Install yt-dlp + ffmpeg — **skip if they're already on your PATH** (`command -v yt-dlp`).
+   Otherwise: `brew install yt-dlp ffmpeg` · `pipx install yt-dlp` (+ ffmpeg from your package
+   manager) · `winget install yt-dlp.yt-dlp ffmpeg`. ffmpeg merges 1080p/4K streams — without it,
+   downloads fall back to ~720p.
+2. Register the helper — from the unpacked extension folder (this only registers the bridge; it
+   does **not** install yt-dlp, it just detects your existing one):
+   - **macOS / Linux:** `cd native-host && ./install.sh`
+   - **Windows:** `powershell -ExecutionPolicy Bypass -File native-host\install.ps1`
+3. Fully restart your browser
+
+Then click **Download video** on any thumbnail. The extension popup shows a live status dot, and a
+built-in **setup page** (opened from the popup or the first click) walks through the same steps
+with copy buttons and a re-check — and adapts each step to what you already have installed. See
+[`native-host/README.md`](native-host/README.md) for details.
+
+<p align="center">
+  <img src="assets/setup.png" alt="The built-in setup page — live helper status, per-OS commands, and steps that adapt to what's installed" width="600">
+</p>
+
+**Graceful when it's missing.** If the helper or yt-dlp isn't there, clicking the button never
+errors silently — it surfaces a toast ("The yt-dlp helper isn't set up yet" / "yt-dlp isn't
+installed") with a **Set it up** action. Don't want the button at all? Turn it off in the popup.
+
+<p align="center">
+  <img src="assets/toasts.png" alt="Result toasts — a green Saved 1080p with Show in folder, and an amber setup prompt" width="680">
 </p>
 
 ## Works on every thumbnail
@@ -43,7 +90,7 @@ Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — an
 shows a video.
 
 <p align="center">
-  <img src="assets/grid.jpg" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
+  <img src="assets/grid.png" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
 </p>
 
 ## How it works
@@ -57,17 +104,32 @@ shows a video.
   from `i.ytimg.com` (which sends `Access-Control-Allow-Origin: *`) for the clipboard copy.
 - The video id is read live from the link at click time, so it stays correct even as YouTube
   recycles thumbnail nodes while scrolling.
+- The optional **Download video** action talks to a native-messaging helper (`nativeMessaging`
+  permission). A content-script port connects through the service worker to `com.guitaripod.yoink`,
+  which runs `yt-dlp -f <quality> --merge-output-format mp4` and streams parsed progress back;
+  disconnecting the port aborts yt-dlp. The helper picks a destination (a native folder chooser, or
+  `~/Downloads`) and can `reveal` the finished file in your file manager.
+- Before spawning yt-dlp, the helper **strips leaked `LD_LIBRARY_PATH` / `PYTHONPATH` / GTK-GST
+  module paths** from the browser's environment (and pins `--ffmpeg-location`). Snap/Flatpak
+  browsers inject these, which otherwise make ffmpeg load the browser's bundled libraries and
+  crash — the usual cause of a silent fall back to a 360p progressive stream.
+- The helper's registration is pinned to this extension's ID via the `key` in `manifest.json`, and
+  the id is validated (`^[\w-]{11}$`) before it reaches a subprocess (argv list — no shell).
 
 ## Settings (toolbar popup)
 
 <p align="center">
-  <img src="assets/popup.png" alt="Extension settings popup" width="330">
+  <img src="assets/popup.png" alt="Extension settings popup — toggles, resolution, yt-dlp helper status and video quality" width="300">
 </p>
 
 - **Show save buttons** — master on/off
 - **Button appears** — On hover (default) or Always visible
 - **Resolution** — Highest available (default), or force a fixed size
 - **Ask where to save** — On (default) opens the Save As dialog; off saves silently to a subfolder
+- **Download-video button (yt-dlp)** — On (default) shows the fifth action, with a live helper
+  status dot and a **Set up / Re-check** shortcut; off hides it entirely
+- **Video quality** — the target for the Download video button: **1080p** (default), 720p, 480p,
+  up to **Best available (4K)**, or **Audio only (m4a)**
 
 Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 
@@ -75,11 +137,13 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 
 | File | Purpose |
 |------|---------|
-| `manifest.json` | MV3 manifest — `downloads` + `storage` + `clipboardWrite`, `www.youtube.com` match |
-| `content.js` | Finds thumbnails, injects the toolbar, resolves best image, runs each action |
-| `content.css` | Toolbar styling + hover/loading/result animations |
-| `background.js` | Service worker — downloads and opens tabs |
-| `popup.html/.css/.js` | Settings UI |
+| `manifest.json` | MV3 manifest — `downloads` + `storage` + `clipboardWrite` + `nativeMessaging`, pinned `key`, `www.youtube.com` match |
+| `content.js` | Finds thumbnails, injects the toolbar, runs each action, toasts + download progress |
+| `content.css` | Toolbar + toast/progress styling and hover/loading/result animations |
+| `background.js` | Service worker — downloads, opens tabs, relays the streaming yt-dlp download |
+| `popup.html/.css/.js` | Settings UI + live yt-dlp helper status |
+| `setup.html/.css/.js` | Onboarding page for the yt-dlp helper (live status, per-OS commands, re-check) |
+| `native-host/` | Native messaging helper: `yoink_host.py`, host manifest, `install.sh` / `install.ps1` |
 | `icons/` | Toolbar/extension icons |
 | `assets/` | README screenshots |
 
@@ -89,3 +153,9 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
   (any layout exposing a `watch?v=` / `/shorts/` link).
 - Clipboard copy re-encodes the JPEG to PNG (the only image type Chrome's async clipboard
   accepts) and starts the write inside the click gesture to keep the user activation valid.
+- The yt-dlp helper needs **Python 3** (preinstalled on macOS/Linux), plus **ffmpeg** for
+  1080p/4K merges. It works with Chrome, Chromium, Edge, Brave, and Vivaldi, and logs to
+  `~/.local/state/yoink-native-host/host.log`.
+- The extension ID is pinned by the manifest `key` so the helper's `allowed_origins` matches an
+  unpacked install. If you ever publish to the Chrome Web Store the store reassigns the ID —
+  update `native-host/com.guitaripod.yoink.json` to the store ID and re-run the installer.

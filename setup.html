@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="setup.css" />
+    <title>Set up video downloads · Yoink</title>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <span class="hero__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26">
+            <path fill="currentColor" d="M10 4a1 1 0 0 1 2 0v7.586l1.793-1.793a1 1 0 0 1 1.414 1.414l-3.5 3.5a1 1 0 0 1-1.414 0l-3.5-3.5a1 1 0 1 1 1.414-1.414L10 11.586V4Z"/>
+            <path fill="currentColor" d="M5 17a1 1 0 0 1 1 1v1h10v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
+            <path fill="currentColor" d="M16.6 3.4a1 1 0 0 1 1.51-.86l2.9 1.72a1 1 0 0 1 0 1.72l-2.9 1.72A1 1 0 0 1 16.6 6.8V3.4Z"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="hero__title">Video downloads</h1>
+          <p class="hero__sub">
+            The <strong>Download video</strong> toolbar button uses
+            <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noreferrer">yt-dlp</a>
+            to save the whole video at the highest quality (best video + audio, merged
+            to mp4). A browser can't run a local program directly, so a tiny helper
+            bridges the two. Everything else in the extension works without any of this.
+          </p>
+        </div>
+      </header>
+
+      <section class="status" data-state="checking" id="status">
+        <span class="status__dot" aria-hidden="true"></span>
+        <div class="status__text">
+          <p class="status__label" id="statusLabel">Checking…</p>
+          <p class="status__detail" id="statusDetail">Talking to the native helper.</p>
+        </div>
+        <button class="btn btn--ghost" id="recheck" type="button">Re-check</button>
+      </section>
+
+      <div class="os" role="tablist" aria-label="Operating system">
+        <button class="os__tab" role="tab" data-os="mac" type="button">macOS</button>
+        <button class="os__tab" role="tab" data-os="linux" type="button">Linux</button>
+        <button class="os__tab" role="tab" data-os="win" type="button">Windows</button>
+      </div>
+
+      <ol class="steps">
+        <li class="step" id="step-ytdlp">
+          <div class="step__head">
+            <span class="step__num">1</span>
+            <h2 class="step__title">Install yt-dlp + ffmpeg</h2>
+            <span class="step__badge" data-badge>If needed</span>
+          </div>
+          <p class="step__note" id="ytdlpNote">
+            Only if you don't already have it — check with
+            <code>command -v yt-dlp</code> (Windows: <code>where yt-dlp</code>).
+          </p>
+          <div class="cmd" data-os="mac">
+            <code>brew install yt-dlp ffmpeg</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+          <div class="cmd" data-os="linux" hidden>
+            <code>pipx install yt-dlp    # ffmpeg via your package manager, e.g. sudo pacman -S ffmpeg</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+          <div class="cmd" data-os="win" hidden>
+            <code>winget install yt-dlp.yt-dlp ffmpeg    # or: pip install -U yt-dlp</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+          <p class="step__note">
+            ffmpeg merges the separate 1080p/4K video and audio streams — without
+            it, downloads fall back to about 720p.
+          </p>
+        </li>
+
+        <li class="step" id="step-register">
+          <div class="step__head">
+            <span class="step__num">2</span>
+            <h2 class="step__title">Register the helper</h2>
+            <span class="step__badge" data-badge>To do</span>
+          </div>
+          <p class="step__note">
+            Run this from the folder where you unpacked the extension (the one
+            containing <code>manifest.json</code>). It only registers the bridge —
+            it won't reinstall yt-dlp, just detect the one you have.
+          </p>
+          <div class="cmd" data-os="mac">
+            <code>cd native-host &amp;&amp; ./install.sh</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+          <div class="cmd" data-os="linux" hidden>
+            <code>cd native-host &amp;&amp; ./install.sh</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+          <div class="cmd" data-os="win" hidden>
+            <code>powershell -ExecutionPolicy Bypass -File native-host\install.ps1</code>
+            <button class="copy" type="button" aria-label="Copy">Copy</button>
+          </div>
+        </li>
+
+        <li class="step" id="step-restart">
+          <div class="step__head">
+            <span class="step__num">3</span>
+            <h2 class="step__title">Fully restart your browser</h2>
+            <span class="step__badge" data-badge>After step 2</span>
+          </div>
+          <p class="step__note">
+            Quit completely (not just the tab) so it picks up the new helper, then
+            reopen it.
+          </p>
+        </li>
+
+        <li class="step" id="step-done">
+          <div class="step__head">
+            <span class="step__num">4</span>
+            <h2 class="step__title">You're done</h2>
+            <span class="step__badge" data-badge>Almost</span>
+          </div>
+          <p class="step__note">
+            Click <strong>Re-check</strong> above, or just hit the
+            <strong>Download video</strong> button on any thumbnail. You'll get a live
+            progress bar, and it saves to the folder you pick (with <em>Ask where to
+            save</em> on) or your Downloads folder.
+          </p>
+        </li>
+      </ol>
+
+      <details class="notes">
+        <summary>Troubleshooting &amp; notes</summary>
+        <ul>
+          <li><strong>Requires Python 3</strong> — preinstalled on macOS/Linux; on Windows install it from python.org.</li>
+          <li><strong>Highest quality needs ffmpeg</strong> — without it, yt-dlp can't merge the video and audio streams and falls back to about 720p.</li>
+          <li><strong>“Ask where to save”</strong> pops your desktop's folder chooser (kdialog / zenity / Finder / Explorer). With it off, videos save to <code>Downloads</code>.</li>
+          <li><strong>Still “not found” after installing yt-dlp?</strong> Make sure it's on your PATH, then fully restart the browser and Re-check.</li>
+          <li><strong>“Browser refused the helper”</strong> means the host manifest's allowed origin doesn't match — re-run the installer (step 2).</li>
+          <li><strong>Diagnostics log:</strong> <code>~/.local/state/yoink-native-host/host.log</code>.</li>
+          <li><strong>Remove it:</strong> <code>./install.sh --uninstall</code> (or <code>install.ps1 -Uninstall</code>).</li>
+          <li>Don't want the button at all? Turn it off in the extension popup.</li>
+        </ul>
+      </details>
+    </main>
+
+    <script src="setup.js"></script>
+  </body>
+</html>

@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  const HOST_CLASS = "ytts-host";
-  const BAR_FLAG = "yttsBar";
+  const HOST_CLASS = "yoink-host";
+  const BAR_FLAG = "yoinkBar";
 
   const CANDIDATE_SELECTOR = [
     'a[href*="watch?v="]',
@@ -16,6 +16,8 @@
     visibility: "hover",
     resolution: "auto",
     askLocation: true,
+    ytdlp: true,
+    quality: "1080",
   };
 
   const ICONS = {
@@ -31,6 +33,10 @@
       '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.29 6.71a1 1 0 0 1 0 1.41l-9.2 9.3a1 1 0 0 1-1.42 0l-4.3-4.4a1 1 0 1 1 1.43-1.4l3.59 3.67 8.49-8.58a1 1 0 0 1 1.41 0Z"/></svg>',
     error:
       '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.4 5A1 1 0 0 0 5 6.41L10.59 12 5 17.59A1 1 0 1 0 6.41 19L12 13.41 17.59 19A1 1 0 0 0 19 17.59L13.41 12 19 6.41A1 1 0 0 0 17.59 5L12 10.59 6.41 5Z"/></svg>',
+    info:
+      '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Z"/><path fill="currentColor" d="M12 10a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0v-5a1 1 0 0 1 1-1Zm0-4.2a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z"/></svg>',
+    ytdlp:
+      '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 4a1 1 0 0 1 2 0v7.586l1.793-1.793a1 1 0 0 1 1.414 1.414l-3.5 3.5a1 1 0 0 1-1.414 0l-3.5-3.5a1 1 0 1 1 1.414-1.414L10 11.586V4Z"/><path fill="currentColor" d="M5 17a1 1 0 0 1 1 1v1h10v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/><path fill="currentColor" d="M16.6 3.4a1 1 0 0 1 1.51-.86l2.9 1.72a1 1 0 0 1 0 1.72l-2.9 1.72A1 1 0 0 1 16.6 6.8V3.4Z"/></svg>',
   };
 
   const ACTIONS = [
@@ -38,6 +44,7 @@
     { key: "copy", icon: "copy", label: "Copy image" },
     { key: "link", icon: "link", label: "Copy image link" },
     { key: "open", icon: "open", label: "Open full size" },
+    { key: "ytdlp", icon: "ytdlp", label: "Download video (yt-dlp)", optional: true },
   ];
 
   /* ---------------------------------------------------------------- video id */
@@ -96,13 +103,17 @@
     return raw.trim();
   }
 
-  function filenameFor(videoId, title) {
+  function baseNameFor(videoId, title) {
     const clean = title
       .replace(/[\\/:*?"<>| -]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 90);
-    const base = clean ? `${clean} [${videoId}]` : `youtube-${videoId}`;
+    return clean ? `${clean} [${videoId}]` : `youtube-${videoId}`;
+  }
+
+  function filenameFor(videoId, title) {
+    const base = baseNameFor(videoId, title);
     return settings.askLocation ? `${base}.jpg` : `YouTube Thumbnails/${base}.jpg`;
   }
 
@@ -164,14 +175,14 @@
   /* ---------------------------------------------------------------- feedback */
 
   function setIcon(button, name) {
-    button.querySelector(".ytts-ic").innerHTML = ICONS[name];
+    button.querySelector(".yoink-ic").innerHTML = ICONS[name];
   }
 
   function flash(button, kind) {
     button.dataset.flash = kind;
     setIcon(button, kind === "saved" ? "check" : "error");
-    window.clearTimeout(button._yttsTimer);
-    button._yttsTimer = window.setTimeout(() => {
+    window.clearTimeout(button._yoinkTimer);
+    button._yoinkTimer = window.setTimeout(() => {
       delete button.dataset.flash;
       setIcon(button, button.dataset.icon);
     }, 1500);
@@ -183,8 +194,166 @@
   }
 
   function fail(button, where, error) {
-    console.warn(`[YT Thumbnail Saver] ${where} failed:`, error);
+    console.warn(`[Yoink] ${where} failed:`, error);
     flash(button, "error");
+  }
+
+  /* ------------------------------------------------------------------- toasts */
+
+  let toastEl = null;
+  let toastTimer = 0;
+
+  function dismissToast() {
+    window.clearTimeout(toastTimer);
+    if (toastEl) {
+      toastEl.dataset.show = "0";
+      toastEl.dataset.mode = "";
+    }
+  }
+
+  function ensureToastEl() {
+    if (toastEl && toastEl.isConnected) return toastEl;
+    toastEl = document.createElement("div");
+    toastEl.className = "yoink-toast";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
+    (document.body || document.documentElement).appendChild(toastEl);
+    return toastEl;
+  }
+
+  function appendToastButton(className, label, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener("click", onClick, true);
+    toastEl.appendChild(button);
+    return button;
+  }
+
+  /**
+   * Shows a single, replaceable notice near the bottom of the page. `kind`
+   * selects the leading glyph and colour; an optional action renders a button.
+   */
+  function toast(message, options = {}) {
+    const { kind = "info", actionLabel, action, duration } = options;
+    ensureToastEl();
+    window.clearTimeout(toastTimer);
+    toastEl.dataset.kind = kind;
+    toastEl.dataset.mode = "notice";
+    delete toastEl.dataset.indeterminate;
+    toastEl.replaceChildren();
+
+    const icon = document.createElement("span");
+    icon.className = "yoink-toast__ic";
+    icon.innerHTML = ICONS[kind === "success" ? "check" : kind === "error" ? "error" : "info"];
+    toastEl.appendChild(icon);
+
+    const text = document.createElement("span");
+    text.className = "yoink-toast__msg";
+    text.textContent = message;
+    toastEl.appendChild(text);
+
+    if (actionLabel && action) {
+      appendToastButton("yoink-toast__act", actionLabel, () => {
+        dismissToast();
+        action();
+      });
+    }
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "yoink-toast__close";
+    close.setAttribute("aria-label", "Dismiss");
+    close.innerHTML = ICONS.error;
+    close.addEventListener("click", dismissToast, true);
+    toastEl.appendChild(close);
+
+    void toastEl.offsetWidth;
+    toastEl.dataset.show = "1";
+    toastTimer = window.setTimeout(dismissToast, duration || (kind === "success" ? 4200 : 8000));
+  }
+
+  /**
+   * Shows (or updates in place) a sticky progress toast: the video title, a
+   * live stats line (percent · size · speed · ETA), a full-width progress
+   * bar, and a cancel button. Called repeatedly as yt-dlp streams progress.
+   */
+  function showProgress(info, options = {}) {
+    const { title, onCancel } = options;
+    ensureToastEl();
+    window.clearTimeout(toastTimer);
+
+    let sub = "Starting…";
+    let percent = null;
+    if (info.phase === "merging") {
+      sub = "Merging video + audio…";
+    } else if (info.percent != null) {
+      percent = Math.max(0, Math.min(100, info.percent));
+      const parts = [`${Math.round(percent)}%`];
+      if (info.total) parts.push(`of ${info.total}`);
+      if (info.speed) parts.push(info.speed);
+      if (info.eta) parts.push(`ETA ${info.eta}`);
+      sub = parts.join(" · ");
+    }
+
+    if (toastEl.dataset.mode !== "progress") {
+      toastEl.dataset.mode = "progress";
+      toastEl.dataset.kind = "info";
+      toastEl.replaceChildren();
+
+      const icon = document.createElement("span");
+      icon.className = "yoink-toast__ic";
+      icon.innerHTML = ICONS.ytdlp;
+      toastEl.appendChild(icon);
+
+      const col = document.createElement("span");
+      col.className = "yoink-toast__col";
+      const heading = document.createElement("span");
+      heading.className = "yoink-toast__title";
+      const stats = document.createElement("span");
+      stats.className = "yoink-toast__sub";
+      col.appendChild(heading);
+      col.appendChild(stats);
+      toastEl.appendChild(col);
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "yoink-toast__close";
+      cancel.setAttribute("aria-label", "Cancel download");
+      cancel.innerHTML = ICONS.error;
+      cancel.addEventListener("click", () => onCancel && onCancel(), true);
+      toastEl.appendChild(cancel);
+
+      const bar = document.createElement("span");
+      bar.className = "yoink-toast__bar";
+      const fill = document.createElement("span");
+      fill.className = "yoink-toast__fill";
+      bar.appendChild(fill);
+      toastEl.appendChild(bar);
+    }
+
+    toastEl.querySelector(".yoink-toast__title").textContent = title || "YouTube video";
+    toastEl.querySelector(".yoink-toast__sub").textContent = sub;
+    const fill = toastEl.querySelector(".yoink-toast__fill");
+    if (percent == null) {
+      toastEl.dataset.indeterminate = "1";
+    } else {
+      delete toastEl.dataset.indeterminate;
+      if (fill) fill.style.width = `${percent}%`;
+    }
+
+    void toastEl.offsetWidth;
+    toastEl.dataset.show = "1";
+  }
+
+  function openSetup() {
+    chrome.runtime.sendMessage({ type: "openSetup" });
+  }
+
+  function truncate(text, max = 140) {
+    const s = String(text || "").trim();
+    return s.length > max ? `${s.slice(0, max - 1)}…` : s;
   }
 
   /* ----------------------------------------------------------------- actions */
@@ -254,11 +423,106 @@
     }
   }
 
+  /**
+   * Routes a failed yt-dlp download to the clearest possible recovery: a
+   * setup prompt when the helper or yt-dlp is missing, a plain notice
+   * otherwise.
+   */
+  function handleYtdlpFailure(button, response) {
+    flash(button, "error");
+    const code = response && response.code;
+    if (code === "ytdlp_missing") {
+      toast("yt-dlp isn't installed on your system.", {
+        kind: "warn",
+        actionLabel: "How to install",
+        action: openSetup,
+      });
+    } else if (code === "timeout") {
+      toast("yt-dlp took too long — try again.", { kind: "warn" });
+    } else if (!code || /^host_/.test(code) || code === "forbidden") {
+      toast("The yt-dlp helper isn't set up yet.", {
+        kind: "warn",
+        actionLabel: "Set it up",
+        action: openSetup,
+      });
+    } else {
+      const detail = response && response.error ? ` ${truncate(response.error)}` : "";
+      toast(`Couldn't download the video.${detail}`, { kind: "warn" });
+    }
+  }
+
+  function doYtDlp(anchor, button) {
+    const id = idOf(anchor);
+    if (!id) {
+      fail(button, "yt-dlp", new Error("No video id"));
+      return;
+    }
+    const title = titleFor(anchor);
+    setLoading(button, true);
+
+    let port;
+    let settled = false;
+    const finish = (done) => {
+      if (settled) return;
+      settled = true;
+      setLoading(button, false);
+      try {
+        port.disconnect();
+      } catch (_) {
+        /* already closed */
+      }
+      done();
+    };
+    const cancel = () => finish(dismissToast);
+
+    try {
+      port = chrome.runtime.connect({ name: "ytdlpDownload" });
+    } catch (e) {
+      finish(() => handleYtdlpFailure(button, { code: "host_error" }));
+      return;
+    }
+
+    port.onMessage.addListener((m) => {
+      if (!m || settled) return;
+      if (m.type === "progress" || m.type === "started") {
+        showProgress(m.type === "started" ? { phase: "starting" } : m, {
+          title,
+          onCancel: cancel,
+        });
+      } else if (m.type === "done" && m.ok) {
+        finish(() => {
+          flash(button, "saved");
+          const quality = m.audio ? "audio" : m.height ? `${m.height}p` : "";
+          toast(`Saved${quality ? ` ${quality}` : ""} — ${m.filename}`, {
+            kind: "success",
+            duration: 9000,
+            actionLabel: "Show in folder",
+            action: () => chrome.runtime.sendMessage({ type: "ytdlpReveal", path: m.path }),
+          });
+        });
+      } else if (m.type === "canceled") {
+        finish(dismissToast);
+      } else if (m.type === "error") {
+        finish(() => handleYtdlpFailure(button, m));
+      }
+    });
+    port.onDisconnect.addListener(() =>
+      finish(() => handleYtdlpFailure(button, { code: "host_crashed" }))
+    );
+    port.postMessage({
+      type: "start",
+      videoId: id,
+      saveAs: settings.askLocation,
+      quality: settings.quality,
+    });
+  }
+
   const HANDLERS = {
     download: doDownload,
     copy: doCopyImage,
     link: doCopyLink,
     open: doOpen,
+    ytdlp: doYtDlp,
   };
 
   function dispatch(key, anchor, button) {
@@ -272,11 +536,11 @@
   function makeButton(action, anchor) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "ytts-act";
+    button.className = action.optional ? "yoink-act yoink-act--opt" : "yoink-act";
     button.dataset.icon = action.icon;
     button.title = action.label;
     button.setAttribute("aria-label", action.label);
-    button.innerHTML = `<span class="ytts-ic">${ICONS[action.icon]}</span>`;
+    button.innerHTML = `<span class="yoink-ic">${ICONS[action.icon]}</span>`;
 
     ["mousedown", "mouseup", "pointerdown", "auxclick", "click"].forEach((evt) => {
       button.addEventListener(
@@ -298,11 +562,11 @@
     anchor[BAR_FLAG] = true;
 
     const host = hostFor(anchor);
-    if (host.querySelector(":scope > .ytts-bar")) return;
+    if (host.querySelector(":scope > .yoink-bar")) return;
     host.classList.add(HOST_CLASS);
 
     const bar = document.createElement("div");
-    bar.className = "ytts-bar";
+    bar.className = "yoink-bar";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", "Thumbnail actions");
     for (const action of ACTIONS) bar.appendChild(makeButton(action, anchor));
@@ -327,8 +591,9 @@
 
   function applySettings() {
     const root = document.documentElement;
-    root.classList.toggle("ytts-enabled", settings.enabled);
-    root.classList.toggle("ytts-always", settings.visibility === "always");
+    root.classList.toggle("yoink-enabled", settings.enabled);
+    root.classList.toggle("yoink-always", settings.visibility === "always");
+    root.classList.toggle("yoink-ytdlp-on", !!settings.ytdlp);
     if (settings.enabled) queueScan();
   }
 

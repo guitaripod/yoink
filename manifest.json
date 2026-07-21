@@ -1,16 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Thumbnail Saver",
-  "version": "1.0.0",
-  "description": "Adds a subtle button to every YouTube thumbnail so you can save the full-resolution image in one click.",
-  "permissions": ["downloads", "storage", "clipboardWrite"],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3alfDAiCvvoAnF4gzJx+Td4WIjX6+u2n8HHzEZPjsR6CWsnJmZu32hBHPBztTxyh9En/4f7Rj/6uw1pHN19y06a6PzWU69i6QM+wj04WyTyouXf9GJrDN4lLDKDExXpo8r9f3EaFAq5olej/IrJB+uyKftf77NQQeEoLtXyDVBLRyvU8sTy35GOTGq7gMawRlL5Ou7i+W/biWQ1GpCetgM97UFTN3ROIgGwWDUBGkp6+nzyvUeyusJf453xRPTHw/B6mXXtaOjt/69MfokkQJYG+9JKQJixJYoRWcu0CD28TGG+IACgoKarlrbwN+R+SlXBg1A5pjzdVTNj89V3dyQIDAQAB",
+  "name": "Yoink",
+  "version": "1.1.0",
+  "description": "A subtle toolbar on every YouTube thumbnail — save full-res thumbnails in one click, or download the whole video at the best quality with yt-dlp.",
+  "permissions": ["downloads", "storage", "clipboardWrite", "nativeMessaging"],
   "host_permissions": ["https://i.ytimg.com/*"],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "YouTube Thumbnail Saver",
+    "default_title": "Yoink",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

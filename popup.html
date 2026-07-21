@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="popup.css" />
-    <title>YouTube Thumbnail Saver</title>
+    <title>Yoink</title>
   </head>
   <body>
     <header class="head">
@@ -21,8 +21,8 @@
         </svg>
       </span>
       <div class="head__text">
-        <h1 class="head__title">Thumbnail Saver</h1>
-        <p class="head__sub">Save full-res YouTube thumbnails in one click.</p>
+        <h1 class="head__title">Yoink</h1>
+        <p class="head__sub">Grab thumbnails and videos from YouTube.</p>
       </div>
     </header>
 
@@ -67,6 +67,38 @@
           <span class="switch__track"><span class="switch__thumb"></span></span>
         </span>
       </label>
+
+      <label class="row row--switch" data-gated for="ytdlp">
+        <span class="row__label">
+          Download-video button
+          <span class="row__hint">yt-dlp</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="ytdlp" />
+          <span class="switch__track"><span class="switch__thumb"></span></span>
+        </span>
+      </label>
+
+      <div class="ytdlp" data-gated id="ytdlpCard" data-state="checking">
+        <span class="ytdlp__dot" aria-hidden="true"></span>
+        <span class="ytdlp__label" id="ytdlpStatus">Checking helper…</span>
+        <button class="ytdlp__cta" id="ytdlpSetup" type="button">Set up</button>
+      </div>
+
+      <div class="row row--stack" data-gated id="ytdlpQualityRow">
+        <label class="row__label" for="quality">Video quality</label>
+        <div class="select">
+          <select id="quality">
+            <option value="best">Best available (up to 4K)</option>
+            <option value="2160">2160p · 4K</option>
+            <option value="1440">1440p · 2K</option>
+            <option value="1080">1080p · Full HD</option>
+            <option value="720">720p · HD</option>
+            <option value="480">480p</option>
+            <option value="audio">Audio only (m4a)</option>
+          </select>
+        </div>
+      </div>
     </main>
 
     <footer class="foot">

@@ -29,7 +29,7 @@ on hover — the five icons above, each with a hover state and a green ✓ / red
 | **Copy image** | Copies the actual image bitmap to the clipboard (fetched and re-encoded to PNG) — paste straight into any editor/chat. |
 | **Copy image link** | Copies the direct `i.ytimg.com` URL of the best-res thumbnail. |
 | **Open full size** | Opens the full-resolution image in a new tab. |
-| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Optionally finishes every clip [X-ready](#x-ready-clips). Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
+| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Finishes every clip [X-ready](#x-ready-clips) unless you turn that off. Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
 
 Every action gives instant, in-place feedback:
 
@@ -89,8 +89,8 @@ installed") with a **Set it up** action. Don't want the button at all? Turn it o
 
 Downloading a clip to post on X and having x.com quietly refuse to process it is a codec problem:
 it ingests **H.264 in yuv420p with AAC audio** and nothing else — hand it AV1 or Opus and the
-upload is accepted, then fails. Turn on **X-ready clips** in the popup and every video download
-ends as a file x.com will take:
+upload is accepted, then fails. **X-ready clips** is on by default, so every video download ends
+as a file x.com will take:
 
 - yt-dlp is asked for an **avc1 + mp4a** rendition first, so the usual case needs no re-encode
 - the finished file is checked (codec, pixel format, colour range, even dimensions, ≤ 3840 px,
@@ -160,8 +160,8 @@ shows a video.
   status dot and a **Set up / Re-check** shortcut; off hides it entirely
 - **Video quality** — the target for the Download video button: **1080p** (default), 720p, 480p,
   up to **Best available (4K)**, or **Audio only (m4a)**
-- **X-ready clips** — off by default; on, every video download is finished as an mp4 x.com
-  ingests (see [X-ready clips](#x-ready-clips)). Audio-only downloads skip it
+- **X-ready clips** — on by default: every video download is finished as an mp4 x.com ingests
+  (see [X-ready clips](#x-ready-clips)). Audio-only downloads skip it
 - **Clips folder** — with X-ready on, the one folder every clip lands in (blank keeps the normal
   Ask-where-to-save / Downloads behaviour)
 

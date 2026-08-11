@@ -18,7 +18,7 @@
     askLocation: true,
     ytdlp: true,
     quality: "1080",
-    xReady: false,
+    xReady: true,
     clipDir: "",
   };
 

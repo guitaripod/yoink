@@ -110,16 +110,25 @@ figcaption{margin-top:12px;color:#f1f1f1;font:500 13px/1.2 system-ui;}
 
 
 def write_progress():
-    style = f"body{{background:#0f0f0f;padding:30px;}}{TOAST_RESET}"
-    body = (
-        '<div class="yoink-toast" role="status" data-kind="info" data-mode="progress" data-show="1">'
-        f'<span class="yoink-toast__ic">{ICONS["ytdlp"]}</span>'
-        '<span class="yoink-toast__col">'
-        '<span class="yoink-toast__title">Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)</span>'
-        '<span class="yoink-toast__sub">62% · of 96.4MiB · 8.1MiB/s · ETA 00:07</span></span>'
-        f'<button class="yoink-toast__close">{ICONS["error"]}</button>'
-        '<span class="yoink-toast__bar"><span class="yoink-toast__fill" style="width:62%"></span></span>'
-        "</div>")
+    style = (f"body{{background:#0f0f0f;padding:30px;}}"
+             ".stack{display:flex;flex-direction:column;gap:18px;align-items:flex-start;}"
+             f"{TOAST_RESET}")
+
+    def bar(sub, percent):
+        return (
+            '<div class="yoink-toast" role="status" data-kind="info" data-mode="progress" data-show="1">'
+            f'<span class="yoink-toast__ic">{ICONS["ytdlp"]}</span>'
+            '<span class="yoink-toast__col">'
+            '<span class="yoink-toast__title">Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)</span>'
+            f'<span class="yoink-toast__sub">{sub}</span></span>'
+            f'<button class="yoink-toast__close">{ICONS["error"]}</button>'
+            f'<span class="yoink-toast__bar"><span class="yoink-toast__fill" style="width:{percent}%"></span></span>'
+            "</div>")
+
+    body = ('<div class="stack">'
+            + bar("62% · of 96.4MiB · 8.1MiB/s · ETA 00:07", 62)
+            + bar("Making it X-ready — 74%", 74)
+            + "</div>")
     return page(body, extra_style=style)
 
 
@@ -136,7 +145,7 @@ def write_toasts():
                 f'<button class="yoink-toast__close">{ICONS["error"]}</button></div>')
 
     body = ('<div class="stack">'
-            + notice("success", "check", "Saved 1080p — Rick Astley - Never Gonna Give You Up [dQw4w9WgXcQ].mp4", "Show in folder")
+            + notice("success", "check", "Saved 1080p · X-ready — Rick Astley - Never Gonna Give You Up [dQw4w9WgXcQ].mp4", "Show in folder")
             + notice("warn", "info", "The yt-dlp helper isn't set up yet.", "Set it up")
             + "</div>")
     return page(body, extra_style=style)
@@ -199,6 +208,10 @@ var c=document.getElementById('ytdlpCard');c.hidden=false;c.dataset.state='ready
 document.getElementById('ytdlpStatus').textContent='yt-dlp 2026.07.14 ready';
 document.getElementById('ytdlpSetup').textContent='Re-check';
 document.getElementById('ytdlpQualityRow').hidden=false;
+document.getElementById('xReady').checked=true;
+document.getElementById('xReadyRow').hidden=false;
+document.getElementById('clipDirRow').hidden=false;
+document.getElementById('clipDir').value='~/Clips';
 document.querySelector('.foot').innerHTML="You'll choose the location for each save";
 </script>"""
 
@@ -220,7 +233,7 @@ document.getElementById('recheck').textContent='Re-check';
 JOBS = [
     ("toolbar", write_toolbar, 572, 345, False),
     ("states", write_states, 520, 150, True),
-    ("progress", write_progress, 600, 140, True),
+    ("progress", write_progress, 600, 240, True),
     ("toasts", write_toasts, 640, 200, True),
     ("grid", write_grid, 1020, 620, True),
     ("popup", lambda: write_demo("popup.html", "popup.css", POPUP_DEMO), 420, 900, True),

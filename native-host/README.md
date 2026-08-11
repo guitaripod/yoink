@@ -12,8 +12,9 @@ purely for the fifth button.
 - **Python 3** (already present on macOS/Linux; on Windows install from python.org)
 - **yt-dlp** on your `PATH` — `pipx install yt-dlp`, `brew install yt-dlp`,
   `pip install -U yt-dlp`, or `winget install yt-dlp.yt-dlp`
-- **ffmpeg** to merge 1080p/4K video + audio (without it, downloads cap ~720p) —
-  `brew install ffmpeg`, your package manager, or `winget install ffmpeg`
+- **ffmpeg** (with `ffprobe`) to merge 1080p/4K video + audio and to make
+  X-ready clips — without it, downloads cap ~720p — `brew install ffmpeg`, your
+  package manager, or `winget install ffmpeg`
 
 ## Install
 
@@ -39,15 +40,30 @@ status and a re-check button.
 - `yoink_host.py` speaks the native-messaging framing (uint32 length + JSON).
   - `{"type":"ping"}` → reports the host version and whether yt-dlp and ffmpeg
     are found.
-  - `{"type":"download","videoId":"…","saveAs":bool,"quality":"1080"}` → runs
-    `yt-dlp -f <quality> --merge-output-format mp4`, **streams** `progress`
-    messages, then a final `done` (with the saved `height`) / `error` /
-    `canceled`. Closing the connection stops yt-dlp. `quality` is one of
+  - `{"type":"download","videoId":"…","saveAs":bool,"quality":"1080",
+    "xReady":bool,"clipDir":"…"}` → runs `yt-dlp -f <quality>
+    --merge-output-format mp4`, **streams** `progress` messages, then a final
+    `done` (with the saved `height`) / `error` / `canceled`. Closing the
+    connection stops yt-dlp. `quality` is one of
     `best · 2160 · 1440 · 1080 · 720 · 480 · audio`.
   - `{"type":"reveal","path":"…"}` → opens the file manager at the saved file.
 - With `saveAs`, the host opens a native folder chooser (kdialog / zenity /
-  osascript / PowerShell); otherwise it saves to `~/Downloads`. The saved file
-  is `<title> [<id>].mp4` (or `.m4a` for audio-only).
+  osascript / PowerShell); otherwise it saves to `~/Downloads`. A `clipDir`
+  overrides both and is created if missing. The saved file is
+  `<title> [<id>].mp4` (or `.m4a` for audio-only).
+- **`xReady`** asks yt-dlp for an avc1 + mp4a rendition, then post-processes the
+  finished file into something x.com ingests (H.264 / yuv420p / AAC /
+  `+faststart`, ≤ 3840 px, ≤ 60 fps): a compliant file is stream-copied, anything
+  else is re-encoded (x264 high, CRF 20, ≤ 40 Mb/s, bt709, AAC-LC 48 kHz stereo).
+  Compliance also requires a clean opening timeline — a discard-flagged first
+  packet or an edit-list jump probes fine but breaks on x.com, so it re-encodes.
+  Progress streams as `{"phase":"xready","percent":…}`; the final `done` carries
+  `xReady`, `xReadyTool` and, if the step failed, `xReadyError` (the download
+  itself still succeeds). Audio-only downloads skip the pass.
+- If a **`clip-to-twitter`** executable is on the `PATH`, the file is handed to
+  it (`CLIP_TWITTER_DIR` = the destination folder) instead of the built-in pass,
+  and the `→ path` it prints is read back. The built-in pass is a port of that
+  same flow.
 - Before spawning yt-dlp it **strips leaked `LD_LIBRARY_PATH` / `PYTHONPATH` /
   GTK-GST module paths** from the browser's environment and pins
   `--ffmpeg-location`, so ffmpeg can't load the browser's bundled libraries and

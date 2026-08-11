@@ -47,6 +47,8 @@ async function refreshYtdlpStatus() {
       connected: true,
       ytdlp: version,
       ffmpeg: result.response.ffmpeg ?? null,
+      ffprobe: result.response.ffprobe ?? null,
+      clipTool: result.response.clipTool || null,
       code: version ? "ok" : "ytdlp_missing",
       error: null,
       hostVersion: result.response.hostVersion || null,
@@ -93,6 +95,8 @@ function relayDownload(client) {
       videoId: request.videoId,
       saveAs: request.saveAs,
       quality: request.quality,
+      xReady: request.xReady,
+      clipDir: request.clipDir,
     });
   });
   client.onDisconnect.addListener(() => {

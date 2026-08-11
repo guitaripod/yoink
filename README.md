@@ -3,7 +3,8 @@
 A Chromium (Manifest V3) extension that puts a subtle, YouTube-native action toolbar on every
 thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any video in one click —
 plus an optional fifth **Download video** button that grabs the whole video at the highest
-quality through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp), with a live progress bar.
+quality through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp), with a live progress bar —
+and can finish every clip **[X-ready](#x-ready-clips)** for posting to x.com.
 
 <p align="center">
   <img src="assets/toolbar.png" alt="The frosted action toolbar on a YouTube thumbnail — five one-click actions" width="640">
@@ -28,7 +29,7 @@ on hover — the five icons above, each with a hover state and a green ✓ / red
 | **Copy image** | Copies the actual image bitmap to the clipboard (fetched and re-encoded to PNG) — paste straight into any editor/chat. |
 | **Copy image link** | Copies the direct `i.ytimg.com` URL of the best-res thumbnail. |
 | **Open full size** | Opens the full-resolution image in a new tab. |
-| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
+| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Optionally finishes every clip [X-ready](#x-ready-clips). Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
 
 Every action gives instant, in-place feedback:
 
@@ -52,7 +53,7 @@ file. With **Ask where to save** on, a native folder chooser (kdialog / zenity /
 lets you pick the destination; off, it saves to your Downloads folder.
 
 <p align="center">
-  <img src="assets/progress.png" alt="Live download progress toast — title, percent, size, speed, ETA, progress bar and cancel" width="720">
+  <img src="assets/progress.png" alt="Live progress toasts — the download with percent, size, speed and ETA, and the X-ready conversion pass" width="720">
 </p>
 
 **Setup is a one-time affair** — and the extension guides you through it:
@@ -84,6 +85,30 @@ installed") with a **Set it up** action. Don't want the button at all? Turn it o
   <img src="assets/toasts.png" alt="Result toasts — a green Saved 1080p with Show in folder, and an amber setup prompt" width="680">
 </p>
 
+## X-ready clips
+
+Downloading a clip to post on X and having x.com quietly refuse to process it is a codec problem:
+it ingests **H.264 in yuv420p with AAC audio** and nothing else — hand it AV1 or Opus and the
+upload is accepted, then fails. Turn on **X-ready clips** in the popup and every video download
+ends as a file x.com will take:
+
+- yt-dlp is asked for an **avc1 + mp4a** rendition first, so the usual case needs no re-encode
+- the finished file is checked (codec, pixel format, colour range, even dimensions, ≤ 3840 px,
+  ≤ 60 fps, and a clean opening timeline) and **stream-copied** with `+faststart` when it already
+  complies — seconds, and lossless
+- anything else is re-encoded once: lanczos downscale inside 4K, CFR at the source rate, x264
+  high/CRF 20 capped at 40 Mb/s, `yuv420p` + bt709, AAC-LC 48 kHz stereo
+- the X-ready pass gets its own percent in the same progress toast, and cancelling kills it and
+  leaves the download untouched
+
+Set a **Clips folder** and every clip lands there instead of Downloads (no folder chooser), so a
+capture, a download and a manual conversion all end up somewhere predictable.
+
+**Already have a clip pipeline?** If a `clip-to-twitter` executable is on your PATH, Yoink hands
+the downloaded file to it (with `CLIP_TWITTER_DIR` set to your clips folder) and reads back the
+path it reports, instead of running its own pass — the extension inherits whatever your script
+already does. The built-in pass is a port of exactly that flow, for machines without it.
+
 ## Works on every thumbnail
 
 Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — anywhere YouTube
@@ -107,8 +132,13 @@ shows a video.
 - The optional **Download video** action talks to a native-messaging helper (`nativeMessaging`
   permission). A content-script port connects through the service worker to `com.guitaripod.yoink`,
   which runs `yt-dlp -f <quality> --merge-output-format mp4` and streams parsed progress back;
-  disconnecting the port aborts yt-dlp. The helper picks a destination (a native folder chooser, or
-  `~/Downloads`) and can `reveal` the finished file in your file manager.
+  disconnecting the port aborts yt-dlp. The helper picks a destination (your clips folder, a native
+  folder chooser, or `~/Downloads`) and can `reveal` the finished file in your file manager.
+- With **X-ready clips** on, the helper probes the finished file once with `ffprobe -show_format
+  -show_streams` (plus the first two video packets, to catch a discard-flagged/edit-list opening
+  that probes fine but breaks on x.com), then either stream-copies or re-encodes it — or delegates
+  to an installed `clip-to-twitter`. Progress is parsed from ffmpeg's own `-progress pipe:1`
+  stream, and a cancelled pass reaps the encoder before deleting its half-written output.
 - Before spawning yt-dlp, the helper **strips leaked `LD_LIBRARY_PATH` / `PYTHONPATH` / GTK-GST
   module paths** from the browser's environment (and pins `--ffmpeg-location`). Snap/Flatpak
   browsers inject these, which otherwise make ffmpeg load the browser's bundled libraries and
@@ -130,6 +160,10 @@ shows a video.
   status dot and a **Set up / Re-check** shortcut; off hides it entirely
 - **Video quality** — the target for the Download video button: **1080p** (default), 720p, 480p,
   up to **Best available (4K)**, or **Audio only (m4a)**
+- **X-ready clips** — off by default; on, every video download is finished as an mp4 x.com
+  ingests (see [X-ready clips](#x-ready-clips)). Audio-only downloads skip it
+- **Clips folder** — with X-ready on, the one folder every clip lands in (blank keeps the normal
+  Ask-where-to-save / Downloads behaviour)
 
 Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 

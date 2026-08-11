@@ -96,10 +96,13 @@ function renderStatus(status) {
   if (status && status.ready) {
     state = "ready";
     label = "Ready to go";
+    const clip = status.clipTool
+      ? ` X-ready clips go through your ${status.clipTool}.`
+      : " X-ready clips use the built-in ffmpeg pass.";
     detail =
       status.ffmpeg === false
-        ? `yt-dlp ${status.ytdlp} is ready, but ffmpeg wasn't found — downloads cap around 720p. Install ffmpeg for 1080p/4K.`
-        : `yt-dlp ${status.ytdlp} detected. The Download video button is live.`;
+        ? `yt-dlp ${status.ytdlp} is ready, but ffmpeg wasn't found — downloads cap around 720p and X-ready clips can't be made. Install ffmpeg for 1080p/4K.`
+        : `yt-dlp ${status.ytdlp} detected. The Download video button is live.${clip}`;
   } else if (status && status.connected) {
     state = "partial";
     label = "Helper installed — yt-dlp not found";

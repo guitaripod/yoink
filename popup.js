@@ -5,6 +5,8 @@ const DEFAULTS = {
   askLocation: true,
   ytdlp: true,
   quality: "1080",
+  xReady: false,
+  clipDir: "",
 };
 
 const panel = document.querySelector(".panel");
@@ -20,6 +22,11 @@ const ytdlpStatus = document.getElementById("ytdlpStatus");
 const ytdlpSetup = document.getElementById("ytdlpSetup");
 const ytdlpQualityRow = document.getElementById("ytdlpQualityRow");
 const qualitySelect = document.getElementById("quality");
+const xReadyRow = document.getElementById("xReadyRow");
+const xReadyInput = document.getElementById("xReady");
+const xReadyNote = document.getElementById("xReadyNote");
+const clipDirRow = document.getElementById("clipDirRow");
+const clipDirInput = document.getElementById("clipDir");
 
 function reflect(settings) {
   enabledInput.checked = settings.enabled;
@@ -27,9 +34,17 @@ function reflect(settings) {
   ytdlpInput.checked = settings.ytdlp;
   resolutionSelect.value = settings.resolution;
   qualitySelect.value = settings.quality;
+  xReadyInput.checked = settings.xReady;
+  clipDirInput.value = settings.clipDir;
   panel.toggleAttribute("data-off", !settings.enabled);
   ytdlpCard.hidden = !settings.ytdlp;
   ytdlpQualityRow.hidden = !settings.ytdlp;
+  xReadyRow.hidden = !settings.ytdlp;
+  clipDirRow.hidden = !settings.ytdlp || !settings.xReady;
+  xReadyNote.textContent =
+    settings.quality === "audio"
+      ? "Audio-only downloads skip the X-ready pass — pick a video quality to use it."
+      : "Every clip is converted to what x.com actually ingests — H.264 / AAC, faststart, up to 4K60. Already-compliant downloads are stream-copied.";
   segmentedOpts.forEach((opt) => {
     opt.setAttribute("role", "radio");
     opt.setAttribute(
@@ -115,7 +130,20 @@ chrome.storage.sync.get(DEFAULTS, (stored) => {
 
   qualitySelect.addEventListener("change", () => {
     settings.quality = qualitySelect.value;
+    reflect(settings);
     save({ quality: settings.quality });
+  });
+
+  xReadyInput.addEventListener("change", () => {
+    settings.xReady = xReadyInput.checked;
+    reflect(settings);
+    save({ xReady: settings.xReady });
+  });
+
+  clipDirInput.addEventListener("change", () => {
+    settings.clipDir = clipDirInput.value.trim();
+    clipDirInput.value = settings.clipDir;
+    save({ clipDir: settings.clipDir });
   });
 
   segmentedOpts.forEach((opt) => {

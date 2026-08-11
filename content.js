@@ -18,6 +18,8 @@
     askLocation: true,
     ytdlp: true,
     quality: "1080",
+    xReady: false,
+    clipDir: "",
   };
 
   const ICONS = {
@@ -302,6 +304,12 @@
     let percent = null;
     if (info.phase === "merging") {
       sub = "Merging video + audio…";
+    } else if (info.phase === "xready") {
+      sub =
+        info.percent != null
+          ? `Making it X-ready — ${Math.round(info.percent)}%`
+          : "Making it X-ready…";
+      if (info.percent != null) percent = Math.max(0, Math.min(100, info.percent));
     } else if (info.percent != null) {
       percent = Math.max(0, Math.min(100, info.percent));
       const parts = [`${Math.round(percent)}%`];
@@ -453,6 +461,8 @@
       });
     } else if (code === "timeout") {
       toast("yt-dlp took too long — try again.", { kind: "warn" });
+    } else if (code === "clip_dir_failed") {
+      toast(truncate(response.error) || "Couldn't use the clips folder.", { kind: "warn" });
     } else if (!code || /^host_/.test(code) || code === "forbidden") {
       toast("The yt-dlp helper isn't set up yet.", {
         kind: "warn",
@@ -507,11 +517,20 @@
         finish(() => {
           flash(button, "saved");
           const quality = m.audio ? "audio" : m.height ? `${m.height}p` : "";
-          toast(`Saved${quality ? ` ${quality}` : ""} — ${m.filename}`, {
+          const badge = m.xReady ? " · X-ready" : "";
+          const reveal = () => chrome.runtime.sendMessage({ type: "ytdlpReveal", path: m.path });
+          if (m.xReadyError) {
+            toast(
+              `Saved${quality ? ` ${quality}` : ""} — but the X-ready step failed. ${truncate(m.xReadyError)}`,
+              { kind: "warn", duration: 12000, actionLabel: "Show in folder", action: reveal }
+            );
+            return;
+          }
+          toast(`Saved${quality ? ` ${quality}` : ""}${badge} — ${m.filename}`, {
             kind: "success",
             duration: 9000,
             actionLabel: "Show in folder",
-            action: () => chrome.runtime.sendMessage({ type: "ytdlpReveal", path: m.path }),
+            action: reveal,
           });
         });
       } else if (m.type === "canceled") {
@@ -528,6 +547,8 @@
       videoId: id,
       saveAs: settings.askLocation,
       quality: settings.quality,
+      xReady: settings.xReady,
+      clipDir: settings.xReady ? settings.clipDir : "",
     });
   }
 

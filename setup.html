@@ -121,6 +121,14 @@
             progress bar, and it saves to the folder you pick (with <em>Ask where to
             save</em> on) or your Downloads folder.
           </p>
+          <p class="step__note">
+            Posting clips to X? Turn on <strong>X-ready clips</strong> in the popup and
+            every download finishes as an mp4 x.com actually ingests — H.264 / yuv420p,
+            AAC, faststart, capped at 4K60. Set a <strong>Clips folder</strong> to drop
+            them all in one place. If you already have a
+            <code>clip-to-twitter</code> on your PATH, Yoink hands the file to it
+            instead of doing its own pass.
+          </p>
         </li>
       </ol>
 
@@ -129,7 +137,8 @@
         <ul>
           <li><strong>Requires Python 3</strong> — preinstalled on macOS/Linux; on Windows install it from python.org.</li>
           <li><strong>Highest quality needs ffmpeg</strong> — without it, yt-dlp can't merge the video and audio streams and falls back to about 720p.</li>
-          <li><strong>“Ask where to save”</strong> pops your desktop's folder chooser (kdialog / zenity / Finder / Explorer). With it off, videos save to <code>Downloads</code>.</li>
+          <li><strong>“Ask where to save”</strong> pops your desktop's folder chooser (kdialog / zenity / Finder / Explorer). With it off, videos save to <code>Downloads</code>. A <strong>Clips folder</strong> overrides both.</li>
+          <li><strong>X-ready clips need ffmpeg + ffprobe</strong> — an already-compliant download is stream-copied (seconds); anything else is re-encoded with x264 CRF 20. Audio-only downloads skip the pass.</li>
           <li><strong>Still “not found” after installing yt-dlp?</strong> Make sure it's on your PATH, then fully restart the browser and Re-check.</li>
           <li><strong>“Browser refused the helper”</strong> means the host manifest's allowed origin doesn't match — re-run the installer (step 2).</li>
           <li><strong>Diagnostics log:</strong> <code>~/.local/state/yoink-native-host/host.log</code>.</li>

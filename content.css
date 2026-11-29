@@ -22,6 +22,7 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 
   opacity: 0;
+  pointer-events: none;
 }
 
 html.yoink-enabled .yoink-bar {
@@ -35,18 +36,21 @@ html.yoink-enabled .yoink-bar {
    appearing twice. Keyboard focus and "always" mode reveal with no delay. */
 html.yoink-enabled .yoink-host:hover .yoink-bar {
   opacity: 1;
-  transition: opacity 0s 180ms;
+  pointer-events: auto;
+  transition: opacity 0s 180ms, pointer-events 0s 180ms;
+  transition-behavior: allow-discrete;
 }
 html.yoink-enabled .yoink-bar:focus-within,
 html.yoink-always .yoink-bar {
   opacity: 1;
+  pointer-events: auto;
 }
 
 /* The preview overlay's own bar reveals with no delay, so the hand-off from the
    thumbnail's bar to the preview's bar stays seamless. */
 #video-preview .yoink-bar,
 ytd-video-preview .yoink-bar {
-  transition: opacity 0s;
+  transition: opacity 0s, pointer-events 0s;
 }
 
 .yoink-act {

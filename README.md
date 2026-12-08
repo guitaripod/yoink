@@ -1,10 +1,10 @@
 # Yoink
 
 A Chromium (Manifest V3) extension that puts a subtle, YouTube-native action toolbar on every
-thumbnail. Save, copy, or open the **highest-resolution** thumbnail for any video in one click —
-plus an optional fifth **Download video** button that grabs the whole video at the highest
-quality through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp), with a live progress bar —
-and can finish every clip **[X-ready](#x-ready-clips)** for posting to x.com.
+thumbnail and a matching pill on the video page. Save, copy, or open the **highest-resolution**
+thumbnail for any video in one click — plus an optional fifth **Download video** button that grabs
+the whole video at the quality you pick through a local [yt-dlp](https://github.com/yt-dlp/yt-dlp),
+with a live progress bar — and can finish every clip **[X-ready](#x-ready-clips)** for posting to x.com.
 
 <p align="center">
   <img src="assets/toolbar.png" alt="The frosted action toolbar on a YouTube thumbnail — five one-click actions" width="640">
@@ -29,12 +29,21 @@ on hover — the five icons above, each with a hover state and a green ✓ / red
 | **Copy image** | Copies the actual image bitmap to the clipboard (fetched and re-encoded to PNG) — paste straight into any editor/chat. |
 | **Copy image link** | Copies the direct `i.ytimg.com` URL of the best-res thumbnail. |
 | **Open full size** | Opens the full-resolution image in a new tab. |
-| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the highest quality (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Finishes every clip [X-ready](#x-ready-clips) unless you turn that off. Shown when enabled; the first click walks you through a one-time [helper setup](#download-video-via-yt-dlp-optional). |
+| **Download video (yt-dlp)** _(optional)_ | Downloads the whole video at the quality you pick (best video + audio, merged to mp4) via a local `yt-dlp`, with a live progress bar you can cancel and a **Show in folder** on completion. **Ask where to save** on → a native folder chooser; off → your Downloads folder. Finishes every clip [X-ready](#x-ready-clips) unless you turn that off. Shown when enabled; the first click raises a one-time [helper setup](#download-video-via-yt-dlp-optional) prompt. |
 
 Every action gives instant, in-place feedback:
 
 <p align="center">
   <img src="assets/states.png" alt="Toolbar button states: ready, working, saved, failed" width="600">
+</p>
+
+**On the video page** the same pill sits at the top-left of the player and stays put while you
+watch, with every action aimed at the video you're playing — save its thumbnail, copy it, copy its
+image link, open it full size, or download the video itself. It follows the player as the page
+scrolls and sits above YouTube's own player chrome, clear of its controls.
+
+<p align="center">
+  <img src="assets/watch.png" alt="The Yoink pill on the video page, top-left of the player" width="640">
 </p>
 
 ## Download video via yt-dlp (optional)
@@ -69,7 +78,7 @@ lets you pick the destination; off, it saves to your Downloads folder.
 3. Fully restart your browser
 
 Then click **Download video** on any thumbnail. The extension popup shows a live status dot, and a
-built-in **setup page** (opened from the popup or the first click) walks through the same steps
+built-in **setup page** (opened from the popup or the toast's **Set it up** action) walks through the same steps
 with copy buttons and a re-check — and adapts each step to what you already have installed. See
 [`native-host/README.md`](native-host/README.md) for details.
 
@@ -109,10 +118,11 @@ the downloaded file to it (with `CLIP_TWITTER_DIR` set to your clips folder) and
 path it reports, instead of running its own pass — the extension inherits whatever your script
 already does. The built-in pass is a port of exactly that flow, for machines without it.
 
-## Works on every thumbnail
+## Works on every thumbnail — and on the video page
 
 Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — anywhere YouTube
-shows a video.
+shows a video, hover a thumbnail and the toolbar is there. Open a video and the same pill docks at
+the top-left of the player, tracking the current video as you navigate.
 
 <p align="center">
   <img src="assets/grid.png" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
@@ -120,15 +130,21 @@ shows a video.
 
 ## How it works
 
-- A content script finds every link to a video (`watch?v=` / `/shorts/` / `/embed/`) that wraps
-  a thumbnail image, and attaches the toolbar to the thumbnail box (so it survives the inline
-  hover-preview and can't trigger navigation).
+- Nothing is injected into YouTube's components. A single fixed overlay layer renders the
+  toolbar, and the content script finds the thumbnail under the pointer by geometry
+  (`elementsFromPoint`), so YouTube's hover preview, recycled grid nodes and DOM rewrites can't
+  land the toolbar on top of — or underneath — the wrong element. The overlay never covers a
+  thumbnail outside its own pill, so clicks always reach the video. (The one exception is
+  fullscreen, where the overlay moves into the fullscreen player so the pill stays reachable;
+  YouTube's own contents are untouched.)
+- The player pill is positioned from the player's rectangle on every scroll, resize and SPA
+  navigation, and sits above YouTube's own player chrome without touching it.
 - Each action probes `maxresdefault → sddefault → hqdefault` and uses the best variant that
-  actually exists.
-- Downloads go through the service worker (`chrome.downloads`); image bytes are fetched directly
-  from `i.ytimg.com` (which sends `Access-Control-Allow-Origin: *`) for the clipboard copy.
-- The video id is read live from the link at click time, so it stays correct even as YouTube
-  recycles thumbnail nodes while scrolling.
+  actually exists; a forced size falls back to that chain when the size is missing.
+- Downloads go through the service worker (`chrome.downloads`); image bytes are fetched by the
+  service worker too, under its `i.ytimg.com` host permission, for the clipboard copy.
+- The video id is read from the link (or the page URL) each time the bar is placed, so it stays
+  correct even as YouTube recycles thumbnail nodes while scrolling.
 - The optional **Download video** action talks to a native-messaging helper (`nativeMessaging`
   permission). A content-script port connects through the service worker to `com.guitaripod.yoink`,
   which runs `yt-dlp -f <quality> --merge-output-format mp4` and streams parsed progress back;
@@ -172,19 +188,19 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 | File | Purpose |
 |------|---------|
 | `manifest.json` | MV3 manifest — `downloads` + `storage` + `clipboardWrite` + `nativeMessaging`, pinned `key`, `www.youtube.com` match |
-| `content.js` | Finds thumbnails, injects the toolbar, runs each action, toasts + download progress |
+| `content.js` | Finds thumbnails by geometry, renders the overlay layer and player pill, runs each action, toasts + download progress |
 | `content.css` | Toolbar + toast/progress styling and loading/result animations |
 | `background.js` | Service worker — downloads, opens tabs, relays the streaming yt-dlp download |
 | `popup.html/.css/.js` | Settings UI + live yt-dlp helper status |
 | `setup.html/.css/.js` | Onboarding page for the yt-dlp helper (live status, per-OS commands, re-check) |
 | `native-host/` | Native messaging helper: `yoink_host.py`, host manifest, `install.sh` / `install.ps1` |
 | `icons/` | Toolbar/extension icons |
-| `assets/` | README screenshots |
+| `assets/` | README screenshots (`render.py` regenerates them from the real CSS) |
 
 ## Notes
 
 - Works across home, search, subscriptions, channel, watch-page sidebar, and Shorts grids
-  (any layout exposing a `watch?v=` / `/shorts/` link).
+  (any layout exposing a `watch?v=` / `/shorts/` link that wraps a thumbnail image or video).
 - Clipboard copy re-encodes the JPEG to PNG (the only image type Chrome's async clipboard
   accepts) and starts the write inside the click gesture to keep the user activation valid.
 - The yt-dlp helper needs **Python 3** (preinstalled on macOS/Linux), plus **ffmpeg** for

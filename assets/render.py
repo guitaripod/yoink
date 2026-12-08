@@ -51,7 +51,7 @@ CONTENT_CSS = f"file://{REPO}/content.css"
 
 def page(body, css=CONTENT_CSS, extra_style=""):
     """Wrap markup in an html shell that force-enables the toolbar classes."""
-    return (f'<!doctype html><html class="yoink-enabled yoink-always yoink-ytdlp-on">'
+    return (f'<!doctype html><html class="yoink-enabled yoink-ytdlp-on">'
             f'<head><meta charset="utf-8"><link rel="stylesheet" href="{css}">'
             f"<style>html,body{{margin:0;{FONT}}}{extra_style}</style></head>"
             f"<body>{body}</body></html>")
@@ -75,11 +75,12 @@ def write_toolbar():
  background:linear-gradient(135deg,#20134e,#7b2d8e 45%,#f0653f 100%);}
 .thumb::after{content:"";position:absolute;inset:0;
  background:radial-gradient(120% 120% at 80% 90%,transparent 40%,rgba(0,0,0,.45));}
+.thumb .yoink-bar{top:8px;left:8px;transform:none!important;}
 .badge{position:absolute;right:10px;bottom:8px;z-index:5;color:#fff;
  background:rgba(0,0,0,.75);border-radius:4px;padding:2px 5px;font:600 12px system-ui;}
 body{background:#0f0f0f;padding:26px;}
 """
-    body = (f'<div class="thumb yoink-host"><div class="yoink-bar" role="group">{TOOLBAR_BUTTONS}</div>'
+    body = (f'<div class="thumb"><div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div>'
             f'<span class="badge">12:34</span></div>')
     return page(body, extra_style=style)
 
@@ -97,7 +98,7 @@ figcaption{margin-top:12px;color:#f1f1f1;font:500 13px/1.2 system-ui;}
 """
 
     def tile(icon, extra, label):
-        return (f'<figure class="fig"><div class="tile yoink-host"><div class="yoink-bar" role="group">'
+        return (f'<figure class="fig"><div class="tile"><div class="yoink-bar" role="group" data-show="1">'
                 f'{button(icon, extra=extra)}</div></div><figcaption>{label}</figcaption></figure>')
 
     body = ('<div class="row">'
@@ -181,8 +182,8 @@ body{background:#0f0f0f;padding:30px;}
 """
     cards = ""
     for grad, (title, sub, dur) in zip(grads, metas):
-        cards += (f'<div class="card"><div class="thumb yoink-host" style="background:{grad}">'
-                  f'<div class="yoink-bar" role="group">{TOOLBAR_BUTTONS}</div>'
+        cards += (f'<div class="card"><div class="thumb" style="background:{grad}">'
+                  f'<div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div>'
                   f'<span class="badge">{dur}</span></div>'
                   f'<div class="meta"><div class="title">{html.escape(title)}</div>'
                   f'<div class="sub">{html.escape(sub)}</div></div></div>')
@@ -230,8 +231,26 @@ badge('step-done','done','Ready');
 document.getElementById('recheck').textContent='Re-check';
 </script>"""
 
+def write_watch():
+    style = """
+body{background:#0f0f0f;padding:24px;}
+.player{width:760px;height:428px;border-radius:12px;position:relative;overflow:hidden;
+ background:linear-gradient(135deg,#0b1d2a,#1d4b5f 55%,#c47a4a);}
+.player::after{content:"";position:absolute;inset:0;
+ background:radial-gradient(120% 120% at 70% 80%,transparent 40%,rgba(0,0,0,.5));}
+.player .yoink-bar{top:12px;left:12px;transform:none!important;}
+.title{margin-top:14px;color:#f1f1f1;font:600 20px/1.3 system-ui;}
+.sub{color:#aaa;font:400 14px/1.5 system-ui;margin-top:6px;}
+"""
+    body = (f'<div class="player"><div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div></div>'
+            '<div class="title">Lo-fi beats to relax and study to</div>'
+            '<div class="sub">LoFi Girl · 18K watching now</div>')
+    return page(body, extra_style=style)
+
+
 JOBS = [
     ("toolbar", write_toolbar, 572, 345, False),
+    ("watch", write_watch, 820, 620, True),
     ("states", write_states, 520, 150, True),
     ("progress", write_progress, 600, 240, True),
     ("toasts", write_toasts, 640, 200, True),

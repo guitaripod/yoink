@@ -1,15 +1,41 @@
 (() => {
   "use strict";
 
-  const HOST_CLASS = "yoink-host";
-  const BAR_FLAG = "yoinkBar";
+  const LAYER_ID = "yoink-layer";
+  const BAR_CLASS = "yoink-bar";
 
-  const CANDIDATE_SELECTOR = [
-    'a[href*="watch?v="]',
-    'a[href*="/shorts/"]',
-    'a[href*="/embed/"]',
-  ].join(",");
+  const ANCHOR_SELECTOR =
+    'a[href*="watch?v="], a[href*="/shorts/"], a[href*="/embed/"]';
+  const THUMB_HOSTS = "ytd-thumbnail, yt-thumbnail-view-model";
+  const MEDIA_SELECTOR = "img, yt-image, .yt-core-image, video";
   const VIDEO_HREF_RE = /(?:watch\?v=|\/shorts\/|\/embed\/)([\w-]{11})/;
+
+  const TITLE_SCOPES = [
+    "ytd-rich-item-renderer",
+    "ytd-video-renderer",
+    "ytd-grid-video-renderer",
+    "ytd-compact-video-renderer",
+    "ytd-playlist-video-renderer",
+    "ytd-rich-grid-media",
+    "yt-lockup-view-model",
+    "ytm-shorts-lockup-view-model",
+    "ytd-reel-item-renderer",
+  ].join(",");
+  const TITLE_SELECTOR = [
+    "#video-title",
+    "a#video-title-link",
+    ".yt-lockup-metadata-view-model-wiz__title",
+    ".shortsLockupViewModelHostMetadataTitle",
+    "h3 a",
+  ].join(",");
+
+  const THUMB_INSET = { x: 8, y: 8 };
+  const WATCH_INSET = { x: 12, y: 12 };
+  const SHORTS_INSET = { x: 16, y: 72 };
+  const MIN_THUMB_WIDTH = 80;
+  const MIN_THUMB_HEIGHT = 45;
+  const MAX_ALWAYS_BARS = 80;
+  const HIDE_DELAY = 140;
 
   const settings = {
     enabled: true,
@@ -49,6 +75,8 @@
     { key: "ytdlp", icon: "ytdlp", label: "Download video (yt-dlp)", optional: true },
   ];
 
+  const BUTTON_EVENTS = ["pointerdown", "mousedown", "mouseup", "auxclick", "click"];
+
   /* ---------------------------------------------------------------- video id */
 
   function sanitizeId(id) {
@@ -70,58 +98,74 @@
     return m ? m[1] : null;
   }
 
-  function idOf(anchor) {
-    return extractVideoId(anchor.getAttribute("href") || anchor.href);
+  function pageVideo() {
+    const url = new URL(location.href);
+    if (url.pathname === "/watch") {
+      const id = sanitizeId(url.searchParams.get("v"));
+      return id ? { kind: "watch", videoId: id, player: "#movie_player", inset: WATCH_INSET } : null;
+    }
+    if (url.pathname.startsWith("/shorts/")) {
+      const id = sanitizeId(url.pathname.split("/")[2]);
+      return id ? { kind: "shorts", videoId: id, player: "#shorts-player", inset: SHORTS_INSET } : null;
+    }
+    return null;
   }
 
   /* -------------------------------------------------------------- thumbnails */
 
-  function isThumbnailLink(anchor) {
-    const href = anchor.getAttribute("href") || anchor.href;
-    if (!href || !VIDEO_HREF_RE.test(href)) return false;
-    return !!anchor.querySelector("img, yt-image, .yt-core-image, ytd-thumbnail");
+  function isThumbnail(anchor) {
+    if (!anchor.querySelector(MEDIA_SELECTOR)) return false;
+    const rect = anchor.getBoundingClientRect();
+    return rect.width >= MIN_THUMB_WIDTH && rect.height >= MIN_THUMB_HEIGHT;
   }
 
-  /** The thumbnail box that contains both the static image and the hover preview. */
-  function hostFor(anchor) {
-    return anchor.closest("ytd-thumbnail, yt-thumbnail-view-model") || anchor;
+  function anchorAt(x, y) {
+    for (const node of document.elementsFromPoint(x, y)) {
+      if (!(node instanceof Element)) continue;
+      if (node.closest(`#${LAYER_ID}`) || node.closest("#video-preview")) continue;
+      const anchor = node.closest(ANCHOR_SELECTOR);
+      if (anchor && isThumbnail(anchor)) return anchor;
+      if (node.matches(THUMB_HOSTS)) {
+        const inner = node.querySelector(ANCHOR_SELECTOR);
+        if (inner && isThumbnail(inner)) return inner;
+      }
+    }
+    return null;
   }
 
-  /**
-   * True when a toolbar already covers this thumbnail's region — either inside
-   * this host, or in an enclosing thumbnail. On re-hover YouTube mounts a cached
-   * inline-player thumbnail *inside* the grid thumbnail; without this it would
-   * get its own bar and both would reveal on hover, showing the toolbar twice.
-   */
-  function barNearby(host) {
-    if (host.querySelector(".yoink-bar")) return true;
-    const outer =
-      host.parentElement &&
-      host.parentElement.closest("ytd-thumbnail, yt-thumbnail-view-model");
-    return !!(outer && outer.querySelector(".yoink-bar"));
-  }
-
-  function titleFor(anchor) {
-    const scope =
-      anchor.closest(
-        "ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model, ytd-rich-grid-media"
-      ) || anchor.parentElement;
-    const el = scope
-      ? scope.querySelector(
-          "#video-title, a#video-title-link, .yt-lockup-metadata-view-model-wiz__title, h3 a"
-        )
-      : null;
+  function titleForAnchor(anchor) {
+    const scope = anchor.closest(TITLE_SCOPES) || anchor.parentElement;
+    const el = scope ? scope.querySelector(TITLE_SELECTOR) : null;
     const raw =
       (el && (el.getAttribute("title") || el.textContent)) ||
       anchor.getAttribute("aria-label") ||
       anchor.getAttribute("title") ||
       "";
-    return raw.trim();
+    return raw.replace(/\s+/g, " ").trim();
+  }
+
+  function targetFromAnchor(anchor) {
+    const videoId = extractVideoId(anchor.getAttribute("href") || anchor.href);
+    if (!videoId) return null;
+    return { videoId, title: titleForAnchor(anchor) };
+  }
+
+  function pageTitle(kind) {
+    if (kind === "shorts") {
+      const el = document.querySelector("yt-shorts-video-title-view-model");
+      if (el && el.textContent.trim()) return el.textContent.trim();
+    } else {
+      const el = document.querySelector("ytd-watch-metadata h1");
+      if (el && el.textContent.trim()) return el.textContent.trim();
+    }
+    const meta = document.querySelector('meta[property="og:title"]');
+    const fallback = meta ? meta.content : document.title.replace(/\s*-\s*YouTube$/, "");
+    return fallback.replace(/\s+/g, " ").trim();
   }
 
   function baseNameFor(videoId, title) {
     const clean = title
-      .replace(/[\\/:*?"<>| -]+/g, " ")
+      .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 90);
@@ -146,17 +190,14 @@
 
   async function bestThumbnailUrl(videoId) {
     const base = `https://i.ytimg.com/vi/${videoId}/`;
-    if (settings.resolution !== "auto") return `${base}${settings.resolution}.jpg`;
+    if (settings.resolution !== "auto") {
+      const forced = `${base}${settings.resolution}.jpg`;
+      if (await probe(forced)) return forced;
+    }
     for (const name of ["maxresdefault", "sddefault", "hqdefault"]) {
       if (await probe(`${base}${name}.jpg`)) return `${base}${name}.jpg`;
     }
     return `${base}hqdefault.jpg`;
-  }
-
-  async function resolveUrl(anchor) {
-    const id = idOf(anchor);
-    if (!id) throw new Error("No video id");
-    return bestThumbnailUrl(id);
   }
 
   function base64ToBlob(base64, mime) {
@@ -168,8 +209,8 @@
 
   /** Fetch the JPEG (via the background, to dodge page CSP) and re-encode as a
    *  PNG blob — the only image type Chrome's clipboard accepts on write. */
-  async function pngBlobFor(anchor) {
-    const url = await resolveUrl(anchor);
+  async function pngBlobFor(target) {
+    const url = await bestThumbnailUrl(target.videoId);
     const response = await chrome.runtime.sendMessage({ type: "fetchImage", url });
     if (!response || !response.ok) {
       throw new Error(response ? response.error : "fetchImage failed");
@@ -224,16 +265,22 @@
     if (toastEl) {
       toastEl.dataset.show = "0";
       toastEl.dataset.mode = "";
+      toastEl.setAttribute("aria-live", "off");
+      toastEl.inert = true;
     }
   }
 
   function ensureToastEl() {
-    if (toastEl && toastEl.isConnected) return toastEl;
+    const host = document.fullscreenElement || document.body || document.documentElement;
+    if (toastEl && toastEl.isConnected) {
+      if (toastEl.parentNode !== host) host.appendChild(toastEl);
+      return toastEl;
+    }
     toastEl = document.createElement("div");
     toastEl.className = "yoink-toast";
     toastEl.setAttribute("role", "status");
     toastEl.setAttribute("aria-live", "polite");
-    (document.body || document.documentElement).appendChild(toastEl);
+    host.appendChild(toastEl);
     return toastEl;
   }
 
@@ -255,6 +302,8 @@
     const { kind = "info", actionLabel, action, duration } = options;
     ensureToastEl();
     window.clearTimeout(toastTimer);
+    toastEl.inert = false;
+    toastEl.setAttribute("aria-live", "polite");
     toastEl.dataset.kind = kind;
     toastEl.dataset.mode = "notice";
     delete toastEl.dataset.indeterminate;
@@ -299,6 +348,8 @@
     const { title, onCancel } = options;
     ensureToastEl();
     window.clearTimeout(toastTimer);
+    toastEl.inert = false;
+    toastEl.setAttribute("aria-live", "off");
 
     let sub = "Starting…";
     let percent = null;
@@ -353,6 +404,7 @@
       fill.className = "yoink-toast__fill";
       bar.appendChild(fill);
       toastEl.appendChild(bar);
+      void toastEl.offsetWidth;
     }
 
     toastEl.querySelector(".yoink-toast__title").textContent = title || "YouTube video";
@@ -365,12 +417,12 @@
       if (fill) fill.style.width = `${percent}%`;
     }
 
-    void toastEl.offsetWidth;
     toastEl.dataset.show = "1";
   }
 
   function openSetup() {
-    chrome.runtime.sendMessage({ type: "openSetup" });
+    const sent = chrome.runtime.sendMessage({ type: "openSetup" });
+    if (sent && sent.catch) sent.catch(() => {});
   }
 
   function truncate(text, max = 140) {
@@ -380,16 +432,14 @@
 
   /* ----------------------------------------------------------------- actions */
 
-  async function doDownload(anchor, button) {
+  async function doDownload(target, button) {
     setLoading(button, true);
     try {
-      const id = idOf(anchor);
-      if (!id) throw new Error("No video id");
-      const url = await bestThumbnailUrl(id);
+      const url = await bestThumbnailUrl(target.videoId);
       const response = await chrome.runtime.sendMessage({
         type: "download",
         url,
-        filename: filenameFor(id, titleFor(anchor)),
+        filename: filenameFor(target.videoId, target.title),
         saveAs: settings.askLocation,
       });
       if (response && response.canceled) return;
@@ -406,22 +456,26 @@
    * The clipboard write must begin synchronously within the click gesture, so
    * ClipboardItem is handed a pending promise rather than an awaited blob.
    */
-  function doCopyImage(anchor, button) {
+  function doCopyImage(target, button) {
     if (!window.ClipboardItem || !navigator.clipboard) {
       flash(button, "error");
       return;
     }
     setLoading(button, true);
     navigator.clipboard
-      .write([new ClipboardItem({ "image/png": pngBlobFor(anchor) })])
+      .write([new ClipboardItem({ "image/png": pngBlobFor(target) })])
       .then(() => flash(button, "saved"))
       .catch((e) => fail(button, "copy image", e))
       .finally(() => setLoading(button, false));
   }
 
-  function doCopyLink(anchor, button) {
+  function doCopyLink(target, button) {
+    if (!window.ClipboardItem || !navigator.clipboard) {
+      flash(button, "error");
+      return;
+    }
     setLoading(button, true);
-    const asText = resolveUrl(anchor).then(
+    const asText = bestThumbnailUrl(target.videoId).then(
       (url) => new Blob([url], { type: "text/plain" })
     );
     navigator.clipboard
@@ -431,10 +485,10 @@
       .finally(() => setLoading(button, false));
   }
 
-  async function doOpen(anchor, button) {
+  async function doOpen(target, button) {
     setLoading(button, true);
     try {
-      const url = await resolveUrl(anchor);
+      const url = await bestThumbnailUrl(target.videoId);
       const response = await chrome.runtime.sendMessage({ type: "open", url });
       if (response && response.ok) flash(button, "saved");
       else fail(button, "open", response && response.error);
@@ -463,7 +517,17 @@
       toast("yt-dlp took too long — try again.", { kind: "warn" });
     } else if (code === "clip_dir_failed") {
       toast(truncate(response.error) || "Couldn't use the clips folder.", { kind: "warn" });
-    } else if (!code || /^host_/.test(code) || code === "forbidden") {
+    } else if (code === "forbidden") {
+      toast("The yt-dlp helper refused access — re-run its installer.", {
+        kind: "warn",
+        actionLabel: "Set it up",
+        action: openSetup,
+      });
+    } else if (code === "host_crashed") {
+      toast("The yt-dlp helper stopped unexpectedly — try again.", { kind: "warn" });
+    } else if (code === "host_error") {
+      toast("The yt-dlp helper hit an error — try again.", { kind: "warn" });
+    } else if (!code || /^host_/.test(code)) {
       toast("The yt-dlp helper isn't set up yet.", {
         kind: "warn",
         actionLabel: "Set it up",
@@ -475,13 +539,7 @@
     }
   }
 
-  function doYtDlp(anchor, button) {
-    const id = idOf(anchor);
-    if (!id) {
-      fail(button, "yt-dlp", new Error("No video id"));
-      return;
-    }
-    const title = titleFor(anchor);
+  function doYtDlp(target, button) {
     setLoading(button, true);
 
     let port;
@@ -510,7 +568,7 @@
       if (!m || settled) return;
       if (m.type === "progress" || m.type === "started") {
         showProgress(m.type === "started" ? { phase: "starting" } : m, {
-          title,
+          title: target.title,
           onCancel: cancel,
         });
       } else if (m.type === "done" && m.ok) {
@@ -518,7 +576,16 @@
           flash(button, "saved");
           const quality = m.audio ? "audio" : m.height ? `${m.height}p` : "";
           const badge = m.xReady ? " · X-ready" : "";
-          const reveal = () => chrome.runtime.sendMessage({ type: "ytdlpReveal", path: m.path });
+          const reveal = () => {
+            const sent = chrome.runtime.sendMessage({ type: "ytdlpReveal", path: m.path });
+            if (sent && sent.then) {
+              sent.then((result) => {
+                if (result && result.ok === false) {
+                  toast("Couldn't open the file — it may have moved.", { kind: "warn" });
+                }
+              }, () => {});
+            }
+          };
           if (m.xReadyError) {
             toast(
               `Saved${quality ? ` ${quality}` : ""} — but the X-ready step failed. ${truncate(m.xReadyError)}`,
@@ -542,14 +609,18 @@
     port.onDisconnect.addListener(() =>
       finish(() => handleYtdlpFailure(button, { code: "host_crashed" }))
     );
-    port.postMessage({
-      type: "start",
-      videoId: id,
-      saveAs: settings.askLocation,
-      quality: settings.quality,
-      xReady: settings.xReady,
-      clipDir: settings.xReady ? settings.clipDir : "",
-    });
+    try {
+      port.postMessage({
+        type: "start",
+        videoId: target.videoId,
+        saveAs: settings.askLocation,
+        quality: settings.quality,
+        xReady: settings.xReady,
+        clipDir: settings.xReady ? settings.clipDir : "",
+      });
+    } catch (e) {
+      finish(() => handleYtdlpFailure(button, { code: "host_error" }));
+    }
   }
 
   const HANDLERS = {
@@ -560,81 +631,505 @@
     ytdlp: doYtDlp,
   };
 
-  function dispatch(key, anchor, button) {
+  function dispatch(key, target, button) {
     if (button.dataset.loading) return;
     const handler = HANDLERS[key];
-    if (handler) handler(anchor, button);
+    if (handler) handler(target, button);
   }
 
-  /* --------------------------------------------------------------- injection */
+  /* ------------------------------------------------------------------- layer */
 
-  function makeButton(action, anchor) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = action.optional ? "yoink-act yoink-act--opt" : "yoink-act";
-    button.dataset.icon = action.icon;
-    button.title = action.label;
-    button.setAttribute("aria-label", action.label);
-    button.innerHTML = `<span class="yoink-ic">${ICONS[action.icon]}</span>`;
+  let layer = null;
 
-    ["mousedown", "mouseup", "pointerdown", "auxclick", "click"].forEach((evt) => {
-      button.addEventListener(
-        evt,
-        (e) => {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (evt === "click") dispatch(action.key, anchor, button);
-        },
-        true
-      );
-    });
-    return button;
+  function ensureLayer() {
+    if (layer && layer.isConnected) return layer;
+    layer = document.createElement("div");
+    layer.id = LAYER_ID;
+    (document.fullscreenElement || document.documentElement).appendChild(layer);
+    return layer;
   }
 
-  function attachBar(anchor) {
-    if (anchor[BAR_FLAG]) return;
-    if (!isThumbnailLink(anchor)) return;
-    anchor[BAR_FLAG] = true;
+  function makeBar(label, tabbable) {
+    const el = document.createElement("div");
+    el.className = BAR_CLASS;
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", label);
 
-    const host = hostFor(anchor);
-    if (barNearby(host)) return;
-    host.classList.add(HOST_CLASS);
+    const bar = { el, target: null };
+    el._yoinkBar = bar;
 
-    const bar = document.createElement("div");
-    bar.className = "yoink-bar";
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Thumbnail actions");
-    for (const action of ACTIONS) bar.appendChild(makeButton(action, anchor));
+    for (const action of ACTIONS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = action.optional ? "yoink-act yoink-act--opt" : "yoink-act";
+      button.tabIndex = tabbable ? 0 : -1;
+      button.dataset.icon = action.icon;
+      button.title = action.label;
+      button.setAttribute("aria-label", action.label);
+      button.innerHTML = `<span class="yoink-ic">${ICONS[action.icon]}</span>`;
+      for (const type of BUTTON_EVENTS) {
+        button.addEventListener(
+          type,
+          (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (type === "click" && bar.target) dispatch(action.key, bar.target, button);
+          },
+          true
+        );
+      }
+      el.appendChild(button);
+    }
 
-    host.appendChild(bar);
+    return bar;
   }
 
-  function scan() {
+  function mountBar(bar) {
+    ensureLayer().appendChild(bar.el);
+    return bar;
+  }
+
+  function place(bar, rect, inset, clampTop) {
+    const width = bar.el.offsetWidth || 0;
+    const height = bar.el.offsetHeight || 0;
+    const maxLeft = document.documentElement.clientWidth - width - 8;
+    const maxTop = document.documentElement.clientHeight - height - 8;
+    const left = Math.max(8, Math.min(rect.left + inset.x, maxLeft));
+    const top = clampTop
+      ? Math.max(8, Math.min(rect.top + inset.y, maxTop))
+      : rect.top + inset.y;
+    bar.el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    return { left, top, width, height };
+  }
+
+  function showBar(bar, target, label, rect, inset, clampTop) {
+    bar.target = target;
+    bar.el.dataset.videoId = target.videoId;
+    bar.el.setAttribute("aria-label", label);
+    if (bar.el.parentNode !== layer) mountBar(bar);
+    const box = place(bar, rect, inset, clampTop);
+    bar.el.dataset.show = "1";
+    return box;
+  }
+
+  function hideBar(bar) {
+    if (!bar) return;
+    bar.el.dataset.show = "0";
+  }
+
+  function isPointInside(bar, x, y) {
+    if (!bar || bar.el.dataset.show !== "1") return false;
+    const rect = bar.el.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  }
+
+  /* ------------------------------------------------------------ hover bar */
+
+  let hoverBar = null;
+  let hoverAnchor = null;
+  let hoverPoint = { x: -1, y: -1 };
+  let hoverFrame = 0;
+  let hideTimer = 0;
+
+  function hoverTarget() {
+    if (!hoverBar) hoverBar = mountBar(makeBar("Thumbnail actions", false));
+    return hoverBar;
+  }
+
+  function cancelHide() {
+    window.clearTimeout(hideTimer);
+    hideTimer = 0;
+  }
+
+  function scheduleHide() {
+    if (hideTimer) return;
+    hideTimer = window.setTimeout(() => {
+      hideTimer = 0;
+      if (document.activeElement && document.activeElement.closest(`#${LAYER_ID}`)) return;
+      if (hoverBar) hideBar(hoverBar);
+      hoverAnchor = null;
+    }, HIDE_DELAY);
+  }
+
+  function hideHover() {
+    cancelHide();
+    if (hoverBar) hideBar(hoverBar);
+    hoverAnchor = null;
+  }
+
+  function showHoverFor(anchor) {
+    const target = targetFromAnchor(anchor);
+    if (!target) return;
+    cancelHide();
+    if (hoverAnchor === anchor && hoverBar && hoverBar.target) {
+      hoverBar.target = target;
+      hoverBar.el.dataset.videoId = target.videoId;
+      place(hoverBar, anchor.getBoundingClientRect(), THUMB_INSET, true);
+      hoverBar.el.dataset.show = "1";
+      return;
+    }
+    hoverAnchor = anchor;
+    showBar(
+      hoverTarget(),
+      target,
+      "Thumbnail actions",
+      anchor.getBoundingClientRect(),
+      THUMB_INSET,
+      true
+    );
+  }
+
+  function onPointerMove(event) {
+    if (event.pointerType === "touch" || !settings.enabled) return;
+    hoverPoint = { x: event.clientX, y: event.clientY };
+    if (hoverFrame) return;
+    hoverFrame = window.requestAnimationFrame(trackPointer);
+  }
+
+  function trackPointer() {
+    hoverFrame = 0;
+    if (!settings.enabled || settings.visibility === "always") return;
+    const { x, y } = hoverPoint;
+    if (isPointInside(hoverBar, x, y) || isPointInside(watchBar, x, y)) {
+      cancelHide();
+      return;
+    }
+    const anchor = anchorAt(x, y);
+    if (anchor) {
+      showHoverFor(anchor);
+      return;
+    }
+    scheduleHide();
+  }
+
+  /* -------------------------------------------------------------- always mode */
+
+  const alwaysBars = new Map();
+  let alwaysFrame = 0;
+
+  function clearAlways() {
+    for (const bar of alwaysBars.values()) bar.el.remove();
+    alwaysBars.clear();
+  }
+
+  function renderAlways() {
+    alwaysFrame = 0;
+    if (!settings.enabled || settings.visibility !== "always" || document.fullscreenElement) {
+      clearAlways();
+      return;
+    }
+    const seen = new Set();
+    const viewWidth = document.documentElement.clientWidth;
+    const viewHeight = document.documentElement.clientHeight;
+    let count = 0;
+    for (const anchor of document.querySelectorAll(ANCHOR_SELECTOR)) {
+      if (count >= MAX_ALWAYS_BARS) break;
+      if (anchor.closest(`#${LAYER_ID}`) || anchor.closest("#video-preview")) continue;
+      const host = anchor.closest(THUMB_HOSTS);
+      if (host && host.parentElement && host.parentElement.closest(THUMB_HOSTS)) continue;
+      if (!isThumbnail(anchor)) continue;
+      const rect = anchor.getBoundingClientRect();
+      const visible =
+        rect.bottom >= 0 &&
+        rect.top <= viewHeight &&
+        rect.right >= 0 &&
+        rect.left <= viewWidth;
+      let bar = alwaysBars.get(anchor);
+      if (!visible) {
+        if (bar) hideBar(bar);
+        continue;
+      }
+      const target = targetFromAnchor(anchor);
+      if (!target) continue;
+      if (!bar) {
+        bar = mountBar(makeBar("Thumbnail actions", false));
+        alwaysBars.set(anchor, bar);
+      }
+      showBar(bar, target, "Thumbnail actions", rect, THUMB_INSET, true);
+      seen.add(anchor);
+      count++;
+    }
+    for (const [anchor, bar] of alwaysBars) {
+      if (!anchor.isConnected) {
+        bar.el.remove();
+        alwaysBars.delete(anchor);
+      } else if (!seen.has(anchor)) {
+        hideBar(bar);
+      }
+    }
+  }
+
+  function queueAlways() {
+    if (alwaysFrame) return;
+    alwaysFrame = window.requestAnimationFrame(renderAlways);
+  }
+
+  /* -------------------------------------------------------------- watch bar */
+
+  let watchBar = null;
+  let watchKey = "";
+  let watchTitle = "";
+
+  function watchTarget(context) {
+    const key = `${context.kind}:${context.videoId}`;
+    if (key !== watchKey) {
+      watchKey = key;
+      watchTitle = pageTitle(context.kind);
+    }
+    return { videoId: context.videoId, title: watchTitle };
+  }
+
+  function refreshWatch() {
+    const context = settings.enabled ? pageVideo() : null;
+    const player = context ? document.querySelector(context.player) : null;
+    if (!context || !player) {
+      if (watchBar) hideBar(watchBar);
+      if (playerObserver) playerObserver.disconnect();
+      playerEl = null;
+      watchKey = "";
+      return;
+    }
+    observePlayer(player);
+    if (!watchBar) watchBar = mountBar(makeBar("Video actions", true));
+    const rect = player.getBoundingClientRect();
+    if (rect.width < 160 || rect.height < 120) {
+      hideBar(watchBar);
+      return;
+    }
+    const target = watchTarget(context);
+    const box = showBar(watchBar, target, "Video actions", rect, context.inset, false);
+    if (box.top > document.documentElement.clientHeight || box.top + box.height < 0) {
+      hideBar(watchBar);
+    }
+  }
+
+  let playerEl = null;
+  let playerObserver = null;
+
+  function observePlayer(player) {
+    if (playerEl === player) return;
+    playerEl = player;
+    if (!playerObserver) playerObserver = new ResizeObserver(queueLayout);
+    playerObserver.disconnect();
+    playerObserver.observe(player);
+  }
+
+  function onNavigate() {
+    hideHover();
+    watchKey = "";
+    refreshWatch();
+    if (settings.visibility === "always") queueAlways();
+  }
+
+  /* ------------------------------------------------------------------ layout */
+
+  let layoutFrame = 0;
+  let pageObserver = null;
+
+  function queueLayout() {
+    if (layoutFrame) return;
+    layoutFrame = window.requestAnimationFrame(layoutNow);
+  }
+
+  function layoutNow() {
+    layoutFrame = 0;
     if (!settings.enabled) return;
-    document.querySelectorAll(CANDIDATE_SELECTOR).forEach(attachBar);
+    if (hoverAnchor && hoverBar && hoverBar.target) {
+      if (!hoverAnchor.isConnected) {
+        hideHover();
+      } else {
+        const rect = hoverAnchor.getBoundingClientRect();
+        const offscreen =
+          rect.bottom < 0 ||
+          rect.top > document.documentElement.clientHeight ||
+          rect.right < 0 ||
+          rect.left > document.documentElement.clientWidth;
+        if (offscreen) {
+          hideHover();
+        } else {
+          const target = targetFromAnchor(hoverAnchor);
+          if (target) {
+            hoverBar.target = target;
+            hoverBar.el.dataset.videoId = target.videoId;
+          }
+          place(hoverBar, rect, THUMB_INSET, true);
+          hoverBar.el.dataset.show = "1";
+        }
+      }
+    }
+    refreshWatch();
+    if (settings.visibility === "always") queueAlways();
   }
 
-  let scanQueued = false;
-  function queueScan() {
-    if (scanQueued) return;
-    scanQueued = true;
-    window.requestAnimationFrame(() => {
-      scanQueued = false;
-      scan();
+  function watchLayout() {
+    window.addEventListener("scroll", queueLayout, { capture: true, passive: true });
+    window.addEventListener("resize", queueLayout, { passive: true });
+  }
+
+  function watchElement() {
+    if (pageObserver) return;
+    const isOurs = (node) =>
+      node.id === LAYER_ID ||
+      node.classList.contains("yoink-bar") ||
+      !!node.closest(`#${LAYER_ID}`);
+    pageObserver = new MutationObserver((records) => {
+      if (!settings.enabled || settings.visibility !== "always") return;
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && !isOurs(node)) {
+            queueAlways();
+            return;
+          }
+        }
+        for (const node of record.removedNodes) {
+          if (node instanceof Element && !isOurs(node)) {
+            queueAlways();
+            return;
+          }
+        }
+      }
     });
   }
+
+  function syncObserver() {
+    if (settings.enabled && settings.visibility === "always") {
+      if (!pageObserver) watchElement();
+      pageObserver.observe(document.documentElement, { childList: true, subtree: true });
+      queueAlways();
+    } else if (pageObserver) {
+      pageObserver.disconnect();
+      clearAlways();
+    }
+  }
+
+  /* --------------------------------------------------------------- settings */
 
   function applySettings() {
     const root = document.documentElement;
     root.classList.toggle("yoink-enabled", settings.enabled);
-    root.classList.toggle("yoink-always", settings.visibility === "always");
     root.classList.toggle("yoink-ytdlp-on", !!settings.ytdlp);
-    if (settings.enabled) queueScan();
+    syncObserver();
+    if (!settings.enabled) {
+      hideHover();
+      if (watchBar) hideBar(watchBar);
+      clearAlways();
+      return;
+    }
+    if (settings.visibility !== "hover") hideHover();
+    refreshWatch();
+    if (settings.visibility === "always") renderAlways();
+    queueLayout();
+  }
+
+  /* ------------------------------------------------------------------- init */
+
+  function visibleButtons(bar) {
+    return [...bar.el.querySelectorAll(".yoink-act")].filter((b) => b.offsetParent !== null);
+  }
+
+  let suppressFocusShow = false;
+  let focusBar = null;
+  let focusAnchor = null;
+
+  function returnFocus(anchor) {
+    suppressFocusShow = true;
+    hideHover();
+    focusBar = null;
+    focusAnchor = null;
+    if (anchor && anchor.isConnected) anchor.focus();
+    window.setTimeout(() => {
+      suppressFocusShow = false;
+    }, 0);
+  }
+
+  function onKeyDown(event) {
+    const active = document.activeElement;
+    if (event.key === "Escape") {
+      if (active instanceof Element && active.closest(`#${LAYER_ID}`) && focusAnchor) {
+        event.preventDefault();
+        event.stopPropagation();
+        returnFocus(focusAnchor);
+      }
+      return;
+    }
+    if (event.key !== "Tab") return;
+    if (!focusBar || focusBar.el.dataset.show !== "1") return;
+    if (focusAnchor && active === focusAnchor && !event.shiftKey) {
+      const first = visibleButtons(focusBar)[0];
+      if (first) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (!(active instanceof Element) || !active.closest(`#${LAYER_ID}`)) return;
+    const buttons = visibleButtons(focusBar);
+    const index = buttons.indexOf(active);
+    if (index < 0) return;
+    if (!event.shiftKey && index === buttons.length - 1) {
+      if (!focusAnchor) return;
+      event.preventDefault();
+      returnFocus(focusAnchor);
+      return;
+    }
+    if (event.shiftKey && index === 0) {
+      if (!focusAnchor) return;
+      event.preventDefault();
+      returnFocus(focusAnchor);
+      return;
+    }
+    event.preventDefault();
+    if (!event.shiftKey) buttons[index + 1].focus();
+    else buttons[index - 1].focus();
+  }
+
+  function onFocusIn(event) {
+    const el = event.target;
+    if (!(el instanceof Element)) return;
+    if (suppressFocusShow) {
+      suppressFocusShow = false;
+      return;
+    }
+    if (!settings.enabled) return;
+    const barEl = el.closest(`#${LAYER_ID}`);
+    if (barEl) {
+      cancelHide();
+      const owner = el.closest(".yoink-bar");
+      if (owner && owner._yoinkBar) focusBar = owner._yoinkBar;
+      return;
+    }
+    const anchor = el.closest(ANCHOR_SELECTOR);
+    if (!anchor || !isThumbnail(anchor)) return;
+    if (settings.visibility === "always") {
+      const bar = alwaysBars.get(anchor);
+      if (bar) {
+        cancelHide();
+        focusBar = bar;
+        focusAnchor = anchor;
+        return;
+      }
+    }
+    if (settings.visibility !== "hover") return;
+    showHoverFor(anchor);
+    focusBar = hoverBar;
+    focusAnchor = anchor;
+  }
+
+  function onFocusOut() {
+    window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active.closest(`#${LAYER_ID}`)) return;
+      if (active && active.closest(ANCHOR_SELECTOR) && isThumbnail(active)) return;
+      focusBar = null;
+      focusAnchor = null;
+      scheduleHide();
+    }, 0);
   }
 
   function init() {
     chrome.storage.sync.get(settings, (stored) => {
       Object.assign(settings, stored);
+      ensureLayer();
       applySettings();
     });
 
@@ -646,13 +1141,28 @@
       applySettings();
     });
 
-    new MutationObserver(queueScan).observe(document.documentElement, {
-      childList: true,
-      subtree: true,
+    document.addEventListener("pointermove", onPointerMove, { capture: true, passive: true });
+    document.addEventListener("pointerdown", (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest(`#${LAYER_ID}`)) scheduleHide();
+    }, true);
+    window.addEventListener("pointerout", (event) => {
+      if (!event.relatedTarget) scheduleHide();
+    }, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("yt-navigate-finish", onNavigate, true);
+    window.addEventListener("yt-player-updated", onNavigate, true);
+    window.addEventListener("yt-page-data-updated", onNavigate, true);
+    window.addEventListener("popstate", onNavigate, true);
+    document.addEventListener("fullscreenchange", () => {
+      const host = document.fullscreenElement || document.documentElement;
+      if (layer && layer.parentNode !== host) host.appendChild(layer);
+      if (toastEl && toastEl.parentNode !== host) host.appendChild(toastEl);
+      queueLayout();
     });
-    window.addEventListener("yt-navigate-finish", queueScan, true);
-
-    queueScan();
+    watchLayout();
+    refreshWatch();
   }
 
   init();

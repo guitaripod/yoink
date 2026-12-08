@@ -72,23 +72,32 @@ function cacheDisconnect(code, error) {
  */
 function relayDownload(client) {
   let native = null;
+  let clientClosed = false;
+  const postToClient = (message) => {
+    if (clientClosed) return;
+    try {
+      client.postMessage(message);
+    } catch (_) {
+      clientClosed = true;
+    }
+  };
   client.onMessage.addListener((request) => {
     if (native || !request || request.type !== "start") return;
     try {
       native = chrome.runtime.connectNative(NATIVE_HOST);
     } catch (error) {
-      client.postMessage({ type: "error", code: "host_error", error: String(error) });
+      postToClient({ type: "error", code: "host_error", error: String(error) });
       return;
     }
     native.onMessage.addListener((message) => {
-      client.postMessage(message);
+      postToClient(message);
       if (message.code === "ytdlp_missing") refreshYtdlpStatus();
     });
     native.onDisconnect.addListener(() => {
       const error = chrome.runtime.lastError;
       const code = error ? classifyNativeError(error.message) : "host_crashed";
       if (error) cacheDisconnect(code, error.message);
-      client.postMessage({ type: "error", code, error: error ? error.message : "Helper disconnected" });
+      postToClient({ type: "error", code, error: error ? error.message : "Helper disconnected" });
     });
     native.postMessage({
       type: "download",
@@ -100,6 +109,7 @@ function relayDownload(client) {
     });
   });
   client.onDisconnect.addListener(() => {
+    clientClosed = true;
     if (native) {
       try {
         native.disconnect();

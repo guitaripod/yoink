@@ -1,15 +1,21 @@
-.yoink-host {
-  position: relative;
+#yoink-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+html:not(.yoink-enabled) #yoink-layer {
+  display: none;
 }
 
 .yoink-bar {
-  /* Hidden until the content script reports itself enabled. */
-  display: none;
   position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 999;
+  top: 0;
+  left: 0;
+  z-index: 1;
 
+  display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
@@ -23,34 +29,15 @@
 
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.1s ease, visibility 0s linear 0.1s;
 }
 
-html.yoink-enabled .yoink-bar {
-  display: inline-flex;
-}
-
-/* Reveal is a delayed snap (a short hover-intent delay), not a fade. The delay
-   means a hover that YouTube's inline preview takes over almost immediately — a
-   warm, cached re-hover fires the preview near-instantly — never flashes this
-   bar before the preview's own bar replaces it, which read as the toolbar
-   appearing twice. Keyboard focus and "always" mode reveal with no delay. */
-html.yoink-enabled .yoink-host:hover .yoink-bar {
+.yoink-bar[data-show="1"] {
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0s 180ms, pointer-events 0s 180ms;
-  transition-behavior: allow-discrete;
-}
-html.yoink-enabled .yoink-bar:focus-within,
-html.yoink-always .yoink-bar {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* The preview overlay's own bar reveals with no delay, so the hand-off from the
-   thumbnail's bar to the preview's bar stays seamless. */
-#video-preview .yoink-bar,
-ytd-video-preview .yoink-bar {
-  transition: opacity 0s, pointer-events 0s;
+  visibility: visible;
+  transition: opacity 0.1s ease, visibility 0s;
 }
 
 .yoink-act {
@@ -129,6 +116,10 @@ html.yoink-ytdlp-on .yoink-act--opt {
   .yoink-act[data-loading="1"] .yoink-ic {
     animation: none;
   }
+  .yoink-bar,
+  .yoink-bar[data-show="1"] {
+    transition: none;
+  }
 }
 
 /* ----------------------------------------------------------------- toast */
@@ -137,7 +128,7 @@ html.yoink-ytdlp-on .yoink-act--opt {
   position: fixed;
   left: 50%;
   bottom: 24px;
-  z-index: 2147483000;
+  z-index: 2147483100;
 
   display: flex;
   align-items: center;
@@ -160,15 +151,18 @@ html.yoink-ytdlp-on .yoink-act--opt {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 
   opacity: 0;
+  visibility: hidden;
   transform: translateX(-50%) translateY(12px);
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .yoink-toast[data-show="1"] {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0);
   pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
 }
 
 .yoink-toast__ic {

@@ -238,19 +238,31 @@ body{background:#0f0f0f;padding:24px;}
  background:linear-gradient(135deg,#0b1d2a,#1d4b5f 55%,#c47a4a);}
 .player::after{content:"";position:absolute;inset:0;
  background:radial-gradient(120% 120% at 70% 80%,transparent 40%,rgba(0,0,0,.5));}
-.player .yoink-bar{top:12px;left:12px;transform:none!important;}
 .title{margin-top:14px;color:#f1f1f1;font:600 20px/1.3 system-ui;}
-.sub{color:#aaa;font:400 14px/1.5 system-ui;margin-top:6px;}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;width:760px;}
+.owner{display:flex;align-items:center;gap:12px;}
+.avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7b2d8e,#f0653f);}
+.name{color:#f1f1f1;font:600 15px system-ui;}
+.sub{color:#aaa;font:400 12.5px system-ui;margin-top:2px;}
+.actions{display:flex;align-items:center;gap:8px;}
+.chip{height:36px;border-radius:999px;background:rgba(255,255,255,.12);color:#f1f1f1;
+      display:flex;align-items:center;padding:0 14px;font:600 13px system-ui;}
+.actions .yoink-bar{position:static;top:auto;left:auto;transform:none!important;}
 """
-    body = (f'<div class="player"><div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div></div>'
+    chips = "".join(f'<div class="chip">{c}</div>' for c in ("&#128077; 71K", "Share", "Save", "&#8943;"))
+    body = ('<div class="player"></div>'
             '<div class="title">Lo-fi beats to relax and study to</div>'
-            '<div class="sub">LoFi Girl · 18K watching now</div>')
+            '<div class="row">'
+            '<div class="owner"><div class="avatar"></div><div><div class="name">LoFi Girl</div>'
+            '<div class="sub">15.8M subscribers</div></div></div>'
+            f'<div class="actions"><div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div>{chips}</div>'
+            '</div>')
     return page(body, extra_style=style)
 
 
 JOBS = [
     ("toolbar", write_toolbar, 572, 345, False),
-    ("watch", write_watch, 820, 620, True),
+    ("watch", write_watch, 860, 620, True),
     ("states", write_states, 520, 150, True),
     ("progress", write_progress, 600, 240, True),
     ("toasts", write_toasts, 640, 200, True),

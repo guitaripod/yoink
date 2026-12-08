@@ -37,13 +37,15 @@ Every action gives instant, in-place feedback:
   <img src="assets/states.png" alt="Toolbar button states: ready, working, saved, failed" width="600">
 </p>
 
-**On the video page** the same pill sits at the top-left of the player and stays put while you
-watch, with every action aimed at the video you're playing — save its thumbnail, copy it, copy its
-image link, open it full size, or download the video itself. It follows the player as the page
-scrolls and sits above YouTube's own player chrome, clear of its controls.
+**On the video page** the same pill docks in the action row under the video, beside the like,
+share and save buttons — never over the picture. When that row is full it moves to the right end of
+the title row, and on a window too narrow for either it stays out of the way rather than covering
+anything. It scrolls with the metadata row (and hides when that leaves view), hides in fullscreen,
+and every action is aimed at the video you're playing: save its thumbnail, copy it, copy its image
+link, open it full size, or download the video itself.
 
 <p align="center">
-  <img src="assets/watch.png" alt="The Yoink pill on the video page, top-left of the player" width="640">
+  <img src="assets/watch.png" alt="The Yoink pill docked beside the like and share buttons under the video" width="640">
 </p>
 
 ## Download video via yt-dlp (optional)
@@ -121,8 +123,10 @@ already does. The built-in pass is a port of exactly that flow, for machines wit
 ## Works on every thumbnail — and on the video page
 
 Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — anywhere YouTube
-shows a video, hover a thumbnail and the toolbar is there. Open a video and the same pill docks at
-the top-left of the player, tracking the current video as you navigate.
+shows a video, hover a thumbnail and the toolbar is there. Open a watch page and the same pill
+docks in the action row under the video, beside the like and share buttons, tracking the current
+video as you navigate. Shorts keeps the thumbnail toolbar but no player pill — nothing is drawn
+over a full-bleed video.
 
 <p align="center">
   <img src="assets/grid.png" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
@@ -135,10 +139,12 @@ the top-left of the player, tracking the current video as you navigate.
   (`elementsFromPoint`), so YouTube's hover preview, recycled grid nodes and DOM rewrites can't
   land the toolbar on top of — or underneath — the wrong element. The overlay never covers a
   thumbnail outside its own pill, so clicks always reach the video. (The one exception is
-  fullscreen, where the overlay moves into the fullscreen player so the pill stays reachable;
-  YouTube's own contents are untouched.)
-- The player pill is positioned from the player's rectangle on every scroll, resize and SPA
-  navigation, and sits above YouTube's own player chrome without touching it.
+  fullscreen, where our own overlay layer moves into the fullscreen host so download progress and
+  its cancel button stay visible; YouTube's own contents are untouched, and the video-page pill
+  is hidden in fullscreen.)
+- The video-page pill is positioned from the watch page's action row on every scroll, resize and
+  SPA navigation, beside the like/share buttons — or at the right of the title row when that row is
+  full — and never over the picture.
 - Each action probes `maxresdefault → sddefault → hqdefault` and uses the best variant that
   actually exists; a forced size falls back to that chain when the size is missing.
 - Downloads go through the service worker (`chrome.downloads`); image bytes are fetched by the
@@ -188,7 +194,7 @@ Settings sync via `chrome.storage.sync` and apply to open tabs instantly.
 | File | Purpose |
 |------|---------|
 | `manifest.json` | MV3 manifest — `downloads` + `storage` + `clipboardWrite` + `nativeMessaging`, pinned `key`, `www.youtube.com` match |
-| `content.js` | Finds thumbnails by geometry, renders the overlay layer and player pill, runs each action, toasts + download progress |
+| `content.js` | Finds thumbnails by geometry, renders the overlay layer and watch-page pill, runs each action, toasts + download progress |
 | `content.css` | Toolbar + toast/progress styling and loading/result animations |
 | `background.js` | Service worker — downloads, opens tabs, relays the streaming yt-dlp download |
 | `popup.html/.css/.js` | Settings UI + live yt-dlp helper status |

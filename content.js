@@ -30,8 +30,7 @@
   ].join(",");
 
   const THUMB_INSET = { x: 8, y: 8 };
-  const WATCH_INSET = { x: 12, y: 12 };
-  const SHORTS_INSET = { x: 16, y: 72 };
+  const DOCK_GAP = 8;
   const MIN_THUMB_WIDTH = 80;
   const MIN_THUMB_HEIGHT = 45;
   const MAX_ALWAYS_BARS = 80;
@@ -100,15 +99,9 @@
 
   function pageVideo() {
     const url = new URL(location.href);
-    if (url.pathname === "/watch") {
-      const id = sanitizeId(url.searchParams.get("v"));
-      return id ? { kind: "watch", videoId: id, player: "#movie_player", inset: WATCH_INSET } : null;
-    }
-    if (url.pathname.startsWith("/shorts/")) {
-      const id = sanitizeId(url.pathname.split("/")[2]);
-      return id ? { kind: "shorts", videoId: id, player: "#shorts-player", inset: SHORTS_INSET } : null;
-    }
-    return null;
+    if (url.pathname !== "/watch") return null;
+    const id = sanitizeId(url.searchParams.get("v"));
+    return id ? { kind: "watch", videoId: id } : null;
   }
 
   /* -------------------------------------------------------------- thumbnails */
@@ -150,14 +143,9 @@
     return { videoId, title: titleForAnchor(anchor) };
   }
 
-  function pageTitle(kind) {
-    if (kind === "shorts") {
-      const el = document.querySelector("yt-shorts-video-title-view-model");
-      if (el && el.textContent.trim()) return el.textContent.trim();
-    } else {
-      const el = document.querySelector("ytd-watch-metadata h1");
-      if (el && el.textContent.trim()) return el.textContent.trim();
-    }
+  function pageTitle() {
+    const el = document.querySelector("ytd-watch-metadata h1");
+    if (el && el.textContent.trim()) return el.textContent.trim();
     const meta = document.querySelector('meta[property="og:title"]');
     const fallback = meta ? meta.content : document.title.replace(/\s*-\s*YouTube$/, "");
     return fallback.replace(/\s+/g, " ").trim();
@@ -871,52 +859,173 @@
   let watchTitle = "";
 
   function watchTarget(context) {
-    const key = `${context.kind}:${context.videoId}`;
-    if (key !== watchKey) {
-      watchKey = key;
-      watchTitle = pageTitle(context.kind);
+    if (context.videoId !== watchKey) {
+      watchKey = context.videoId;
+      watchTitle = pageTitle();
     }
     return { videoId: context.videoId, title: watchTitle };
   }
 
+  /**
+   * Finds the empty stretch of the watch page's action row and returns a
+   * viewport point for the pill there — beside the like/share buttons, never
+   * over the player. Falls back to the right end of the title row only when
+   * the title text does not reach it.
+   */
+  function textRight(element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    let right = 0;
+    for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+    return right;
+  }
+
+  function watchDock() {
+    const meta = document.querySelector("ytd-watch-metadata");
+    if (!meta) return null;
+    const metaRect = meta.getBoundingClientRect();
+    const buttons = meta.querySelector("#actions #top-level-buttons-computed");
+    const actions = meta.querySelector("#actions");
+    const buttonsRect = buttons ? buttons.getBoundingClientRect() : null;
+    const rowRect =
+      buttonsRect && buttonsRect.width >= 40 && buttonsRect.height >= 20
+        ? buttonsRect
+        : actions
+        ? actions.getBoundingClientRect()
+        : null;
+    if (!rowRect || rowRect.width < 40 || rowRect.height < 20) return null;
+    const width = watchBar ? watchBar.el.offsetWidth || 156 : 156;
+    const height = watchBar ? watchBar.el.offsetHeight || 36 : 36;
+    const top = rowRect.top + (rowRect.height - height) / 2;
+    const room = width + DOCK_GAP * 2;
+    const masthead = document.querySelector("#masthead");
+    const minTop = masthead ? masthead.getBoundingClientRect().bottom + DOCK_GAP : 64;
+    const visible = (left, y) =>
+      metaRect.bottom > 0 &&
+      y > minTop &&
+      y + height <= document.documentElement.clientHeight &&
+      left >= 8 &&
+      left + width <= document.documentElement.clientWidth - 8;
+    const candidates = [];
+    const owner = meta.querySelector("#owner");
+    const ownerRect = owner ? owner.getBoundingClientRect() : null;
+    const ownerInRow =
+      ownerRect &&
+      ownerRect.width > 0 &&
+      ownerRect.bottom > rowRect.top &&
+      ownerRect.top < rowRect.bottom;
+    const leftBound = ownerInRow ? ownerRect.right : metaRect.left;
+    if (rowRect.left - leftBound >= room) {
+      const left = rowRect.left - DOCK_GAP - width;
+      candidates.push({ left, top, visible: visible(left, top) });
+    }
+    const flexible = meta.querySelector("#actions #flexible-item-buttons");
+    const menu = meta.querySelector("#actions ytd-menu-renderer #button");
+    const flexibleRect = flexible ? flexible.getBoundingClientRect() : null;
+    const flexibleUsed =
+      flexible &&
+      [...flexible.children].some((child) => {
+        const r = child.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+    const menuRect = menu ? menu.getBoundingClientRect() : null;
+    const clusterRight = Math.max(
+      rowRect.right,
+      flexibleUsed ? flexibleRect.right : 0,
+      menuRect && menuRect.width > 0 ? menuRect.right : 0
+    );
+    if (metaRect.right - clusterRight >= room) {
+      const left = metaRect.right - DOCK_GAP - width;
+      candidates.push({ left, top, visible: visible(left, top) });
+    }
+    const title = meta.querySelector("#title h1");
+    const titleText = title ? textRight(title) : 0;
+    if (title && titleText > 0 && titleText + DOCK_GAP * 2 <= metaRect.right - width) {
+      const titleRect = title.getBoundingClientRect();
+      const titleTop = titleRect.top + (titleRect.height - height) / 2;
+      const left = metaRect.right - DOCK_GAP - width;
+      candidates.push({ left, top: titleTop, visible: visible(left, titleTop) });
+    }
+    return candidates.find((candidate) => candidate.visible) || candidates[0] || null;
+  }
+
+  let watchRetry = 0;
+  let watchRetryCount = 0;
+
+  function cancelWatchRetry() {
+    window.clearTimeout(watchRetry);
+    watchRetry = 0;
+    watchRetryCount = 0;
+  }
+
+  function scheduleWatchRetry() {
+    if (watchRetry || watchRetryCount >= 20) return;
+    watchRetry = window.setTimeout(() => {
+      watchRetry = 0;
+      watchRetryCount++;
+      refreshWatch();
+    }, 150);
+  }
+
   function refreshWatch() {
     const context = settings.enabled ? pageVideo() : null;
-    const player = context ? document.querySelector(context.player) : null;
-    if (!context || !player) {
+    if (!context) {
       if (watchBar) hideBar(watchBar);
-      if (playerObserver) playerObserver.disconnect();
-      playerEl = null;
+      if (dockObserver) dockObserver.disconnect();
+      dockEls = [];
+      cancelWatchRetry();
       watchKey = "";
       return;
     }
-    observePlayer(player);
     if (!watchBar) watchBar = mountBar(makeBar("Video actions", true));
-    const rect = player.getBoundingClientRect();
-    if (rect.width < 160 || rect.height < 120) {
+    if (document.fullscreenElement) {
       hideBar(watchBar);
       return;
     }
+    const meta = document.querySelector("ytd-watch-metadata");
+    if (!meta) {
+      hideBar(watchBar);
+      scheduleWatchRetry();
+      return;
+    }
+    observeDock([meta, meta.querySelector("#actions")]);
+    const dock = watchDock();
+    if (!dock) {
+      hideBar(watchBar);
+      scheduleWatchRetry();
+      return;
+    }
+    cancelWatchRetry();
+    if (!dock.visible) {
+      if (!watchBar.el.contains(document.activeElement)) hideBar(watchBar);
+      return;
+    }
     const target = watchTarget(context);
-    const box = showBar(watchBar, target, "Video actions", rect, context.inset, false);
-    if (box.top > document.documentElement.clientHeight || box.top + box.height < 0) {
+    const box = showBar(watchBar, target, "Video actions", dock, { x: 0, y: 0 }, false);
+    if (
+      (box.top + box.height < 0 || box.top > document.documentElement.clientHeight) &&
+      !watchBar.el.contains(document.activeElement)
+    ) {
       hideBar(watchBar);
     }
   }
 
-  let playerEl = null;
-  let playerObserver = null;
+  let dockEls = [];
+  let dockObserver = null;
 
-  function observePlayer(player) {
-    if (playerEl === player) return;
-    playerEl = player;
-    if (!playerObserver) playerObserver = new ResizeObserver(queueLayout);
-    playerObserver.disconnect();
-    playerObserver.observe(player);
+  function observeDock(elements) {
+    const next = elements.filter(Boolean);
+    if (next.length === dockEls.length && next.every((el, i) => el === dockEls[i])) return;
+    dockEls = next;
+    if (!dockObserver) dockObserver = new ResizeObserver(queueLayout);
+    dockObserver.disconnect();
+    for (const element of next) dockObserver.observe(element);
   }
 
   function onNavigate() {
     hideHover();
     watchKey = "";
+    cancelWatchRetry();
     refreshWatch();
     if (settings.visibility === "always") queueAlways();
   }
@@ -1013,6 +1122,11 @@
       hideHover();
       if (watchBar) hideBar(watchBar);
       clearAlways();
+      if (dockObserver) dockObserver.disconnect();
+      dockEls = [];
+      cancelWatchRetry();
+      focusBar = null;
+      focusAnchor = null;
       return;
     }
     if (settings.visibility !== "hover") hideHover();
@@ -1095,7 +1209,10 @@
     if (barEl) {
       cancelHide();
       const owner = el.closest(".yoink-bar");
-      if (owner && owner._yoinkBar) focusBar = owner._yoinkBar;
+      if (owner && owner._yoinkBar) {
+        focusBar = owner._yoinkBar;
+        if (focusBar === watchBar) focusAnchor = null;
+      }
       return;
     }
     const anchor = el.closest(ANCHOR_SELECTOR);

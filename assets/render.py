@@ -238,7 +238,8 @@ body{background:#0f0f0f;padding:24px;}
  background:linear-gradient(135deg,#0b1d2a,#1d4b5f 55%,#c47a4a);}
 .player::after{content:"";position:absolute;inset:0;
  background:radial-gradient(120% 120% at 70% 80%,transparent 40%,rgba(0,0,0,.5));}
-.title{margin-top:14px;color:#f1f1f1;font:600 20px/1.3 system-ui;}
+.titleRow{display:flex;align-items:center;gap:12px;margin-top:14px;width:760px;}
+.title{color:#f1f1f1;font:600 20px/1.3 system-ui;}
 .row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;width:760px;}
 .owner{display:flex;align-items:center;gap:12px;}
 .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7b2d8e,#f0653f);}
@@ -247,15 +248,16 @@ body{background:#0f0f0f;padding:24px;}
 .actions{display:flex;align-items:center;gap:8px;}
 .chip{height:36px;border-radius:999px;background:rgba(255,255,255,.12);color:#f1f1f1;
       display:flex;align-items:center;padding:0 14px;font:600 13px system-ui;}
-.actions .yoink-bar{position:static;top:auto;left:auto;transform:none!important;}
+.titleRow .yoink-bar{position:static;top:auto;left:auto;transform:none!important;flex:none;}
 """
     chips = "".join(f'<div class="chip">{c}</div>' for c in ("&#128077; 71K", "Share", "Save", "&#8943;"))
     body = ('<div class="player"></div>'
-            '<div class="title">Lo-fi beats to relax and study to</div>'
+            '<div class="titleRow"><div class="title">Lo-fi beats to relax and study to</div>'
+            f'<div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div></div>'
             '<div class="row">'
             '<div class="owner"><div class="avatar"></div><div><div class="name">LoFi Girl</div>'
             '<div class="sub">15.8M subscribers</div></div></div>'
-            f'<div class="actions"><div class="yoink-bar" role="group" data-show="1">{TOOLBAR_BUTTONS}</div>{chips}</div>'
+            f'<div class="actions">{chips}</div>'
             '</div>')
     return page(body, extra_style=style)
 

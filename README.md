@@ -37,15 +37,14 @@ Every action gives instant, in-place feedback:
   <img src="assets/states.png" alt="Toolbar button states: ready, working, saved, failed" width="600">
 </p>
 
-**On the video page** the same pill docks in the action row under the video, beside the like,
-share and save buttons — never over the picture. When that row is full it moves to the right end of
-the title row, and on a window too narrow for either it stays out of the way rather than covering
-anything. It scrolls with the metadata row (and hides when that leaves view), hides in fullscreen,
+**On the video page** the same pill docks next to the video's title, in the title row under the
+video — never over the picture or YouTube's action buttons. A long title pushes it to the right end
+of the row. It scrolls with the metadata (and hides when that leaves view), hides in fullscreen,
 and every action is aimed at the video you're playing: save its thumbnail, copy it, copy its image
 link, open it full size, or download the video itself.
 
 <p align="center">
-  <img src="assets/watch.png" alt="The Yoink pill docked beside the like and share buttons under the video" width="640">
+  <img src="assets/watch.png" alt="The Yoink pill docked next to the video title" width="640">
 </p>
 
 ## Download video via yt-dlp (optional)
@@ -124,9 +123,8 @@ already does. The built-in pass is a port of exactly that flow, for machines wit
 
 Home, search, subscriptions, channels, the watch-page sidebar, and Shorts — anywhere YouTube
 shows a video, hover a thumbnail and the toolbar is there. Open a watch page and the same pill
-docks in the action row under the video, beside the like and share buttons, tracking the current
-video as you navigate. Shorts keeps the thumbnail toolbar but no player pill — nothing is drawn
-over a full-bleed video.
+docks next to the title under the video, tracking the current video as you navigate. Shorts keeps
+the thumbnail toolbar but no player pill — nothing is drawn over a full-bleed video.
 
 <p align="center">
   <img src="assets/grid.png" alt="The toolbar on every thumbnail across a YouTube grid" width="900">
@@ -142,9 +140,9 @@ over a full-bleed video.
   fullscreen, where our own overlay layer moves into the fullscreen host so download progress and
   its cancel button stay visible; YouTube's own contents are untouched, and the video-page pill
   is hidden in fullscreen.)
-- The video-page pill is positioned from the watch page's action row on every scroll, resize and
-  SPA navigation, beside the like/share buttons — or at the right of the title row when that row is
-  full — and never over the picture.
+- The video-page pill is positioned from the title text's own rectangle on every scroll, resize
+  and SPA navigation, so it sits just after the title and never over the picture or YouTube's
+  action buttons.
 - Each action probes `maxresdefault → sddefault → hqdefault` and uses the best variant that
   actually exists; a forced size falls back to that chain when the size is missing.
 - Downloads go through the service worker (`chrome.downloads`); image bytes are fetched by the

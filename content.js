@@ -867,86 +867,39 @@
   }
 
   /**
-   * Finds the empty stretch of the watch page's action row and returns a
-   * viewport point for the pill there — beside the like/share buttons, never
-   * over the player. Falls back to the right end of the title row only when
-   * the title text does not reach it.
+   * Returns a viewport point for the pill on the watch page's title row: just
+   * after the title text, right-aligned when the title is long. It never
+   * touches the player or YouTube's own action buttons.
    */
-  function textRight(element) {
+  function titleLines(title) {
     const range = document.createRange();
-    range.selectNodeContents(element);
-    let right = 0;
-    for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
-    return right;
+    range.selectNodeContents(title);
+    return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
   }
 
   function watchDock() {
     const meta = document.querySelector("ytd-watch-metadata");
     if (!meta) return null;
+    const title = meta.querySelector("#title h1");
+    if (!title) return null;
+    const lines = titleLines(title);
+    if (!lines.length) return null;
+    const line = lines[lines.length - 1];
     const metaRect = meta.getBoundingClientRect();
-    const buttons = meta.querySelector("#actions #top-level-buttons-computed");
-    const actions = meta.querySelector("#actions");
-    const buttonsRect = buttons ? buttons.getBoundingClientRect() : null;
-    const rowRect =
-      buttonsRect && buttonsRect.width >= 40 && buttonsRect.height >= 20
-        ? buttonsRect
-        : actions
-        ? actions.getBoundingClientRect()
-        : null;
-    if (!rowRect || rowRect.width < 40 || rowRect.height < 20) return null;
     const width = watchBar ? watchBar.el.offsetWidth || 156 : 156;
     const height = watchBar ? watchBar.el.offsetHeight || 36 : 36;
-    const top = rowRect.top + (rowRect.height - height) / 2;
-    const room = width + DOCK_GAP * 2;
+    let left = line.right + DOCK_GAP;
+    if (left + width > metaRect.right - DOCK_GAP) left = metaRect.right - DOCK_GAP - width;
+    left = Math.max(8, left);
+    const top = line.top + (line.height - height) / 2;
     const masthead = document.querySelector("#masthead");
     const minTop = masthead ? masthead.getBoundingClientRect().bottom + DOCK_GAP : 64;
-    const visible = (left, y) =>
+    const visible =
       metaRect.bottom > 0 &&
-      y > minTop &&
-      y + height <= document.documentElement.clientHeight &&
-      left >= 8 &&
+      top > minTop &&
+      top + height <= document.documentElement.clientHeight &&
       left + width <= document.documentElement.clientWidth - 8;
-    const candidates = [];
-    const owner = meta.querySelector("#owner");
-    const ownerRect = owner ? owner.getBoundingClientRect() : null;
-    const ownerInRow =
-      ownerRect &&
-      ownerRect.width > 0 &&
-      ownerRect.bottom > rowRect.top &&
-      ownerRect.top < rowRect.bottom;
-    const leftBound = ownerInRow ? ownerRect.right : metaRect.left;
-    if (rowRect.left - leftBound >= room) {
-      const left = rowRect.left - DOCK_GAP - width;
-      candidates.push({ left, top, visible: visible(left, top) });
-    }
-    const flexible = meta.querySelector("#actions #flexible-item-buttons");
-    const menu = meta.querySelector("#actions ytd-menu-renderer #button");
-    const flexibleRect = flexible ? flexible.getBoundingClientRect() : null;
-    const flexibleUsed =
-      flexible &&
-      [...flexible.children].some((child) => {
-        const r = child.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
-      });
-    const menuRect = menu ? menu.getBoundingClientRect() : null;
-    const clusterRight = Math.max(
-      rowRect.right,
-      flexibleUsed ? flexibleRect.right : 0,
-      menuRect && menuRect.width > 0 ? menuRect.right : 0
-    );
-    if (metaRect.right - clusterRight >= room) {
-      const left = metaRect.right - DOCK_GAP - width;
-      candidates.push({ left, top, visible: visible(left, top) });
-    }
-    const title = meta.querySelector("#title h1");
-    const titleText = title ? textRight(title) : 0;
-    if (title && titleText > 0 && titleText + DOCK_GAP * 2 <= metaRect.right - width) {
-      const titleRect = title.getBoundingClientRect();
-      const titleTop = titleRect.top + (titleRect.height - height) / 2;
-      const left = metaRect.right - DOCK_GAP - width;
-      candidates.push({ left, top: titleTop, visible: visible(left, titleTop) });
-    }
-    return candidates.find((candidate) => candidate.visible) || candidates[0] || null;
+    return { left, top, visible };
   }
 
   let watchRetry = 0;
@@ -988,7 +941,7 @@
       scheduleWatchRetry();
       return;
     }
-    observeDock([meta, meta.querySelector("#actions")]);
+    observeDock([meta, meta.querySelector("#title h1")]);
     const dock = watchDock();
     if (!dock) {
       hideBar(watchBar);

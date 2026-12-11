@@ -877,17 +877,36 @@
     return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
   }
 
+  let roomTitle = null;
+
+  /**
+   * Pads the title's end by the pill's width so its last line always wraps
+   * short of the pill, instead of the pill covering a long title's words.
+   */
+  function reserveTitleRoom(title, room) {
+    if (roomTitle && roomTitle !== title) releaseTitleRoom();
+    const padding = `${room}px`;
+    if (title.style.paddingInlineEnd !== padding) title.style.paddingInlineEnd = padding;
+    roomTitle = title;
+  }
+
+  function releaseTitleRoom() {
+    if (roomTitle) roomTitle.style.paddingInlineEnd = "";
+    roomTitle = null;
+  }
+
   function watchDock() {
     const meta = document.querySelector("ytd-watch-metadata");
     if (!meta) return null;
     const title = meta.querySelector("#title h1");
     if (!title) return null;
+    const width = watchBar ? watchBar.el.offsetWidth || 156 : 156;
+    const height = watchBar ? watchBar.el.offsetHeight || 36 : 36;
+    reserveTitleRoom(title, width + DOCK_GAP * 2);
     const lines = titleLines(title);
     if (!lines.length) return null;
     const line = lines[lines.length - 1];
     const metaRect = meta.getBoundingClientRect();
-    const width = watchBar ? watchBar.el.offsetWidth || 156 : 156;
-    const height = watchBar ? watchBar.el.offsetHeight || 36 : 36;
     let left = line.right + DOCK_GAP;
     if (left + width > metaRect.right - DOCK_GAP) left = metaRect.right - DOCK_GAP - width;
     left = Math.max(8, left);
@@ -924,6 +943,7 @@
     const context = settings.enabled ? pageVideo() : null;
     if (!context) {
       if (watchBar) hideBar(watchBar);
+      releaseTitleRoom();
       if (dockObserver) dockObserver.disconnect();
       dockEls = [];
       cancelWatchRetry();
@@ -1074,6 +1094,7 @@
     if (!settings.enabled) {
       hideHover();
       if (watchBar) hideBar(watchBar);
+      releaseTitleRoom();
       clearAlways();
       if (dockObserver) dockObserver.disconnect();
       dockEls = [];

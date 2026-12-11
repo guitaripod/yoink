@@ -38,8 +38,8 @@ Every action gives instant, in-place feedback:
 </p>
 
 **On the video page** the same pill docks next to the video's title, in the title row under the
-video — never over the picture or YouTube's action buttons. A long title pushes it to the right end
-of the row. It scrolls with the metadata (and hides when that leaves view), hides in fullscreen,
+video — never over the picture or YouTube's action buttons. A long title wraps short of it instead of
+running under it. It scrolls with the metadata (and hides when that leaves view), hides in fullscreen,
 and every action is aimed at the video you're playing: save its thumbnail, copy it, copy its image
 link, open it full size, or download the video itself.
 
